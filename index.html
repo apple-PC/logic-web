@@ -3,578 +3,385 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>音波 · 音频可视化</title>
+<title>logic-web · 音频可视化工作台</title>
 <style>
   :root{
-    --bg:#04050a; --fg:#e8ecf4; --muted:#7c8699;
     --c1:#22d3ee; --c2:#a855f7;
-    --c1-glow:rgba(34,211,238,.45);
-    --c2-glow:rgba(168,85,247,.4);
+    --c1-glow:rgba(34,211,238,.45); --c2-glow:rgba(168,85,247,.4);
+    --lw-bg:#17181b; --lw-panel:#202125; --lw-panel2:#27282d;
+    --lw-line:#35363d; --lw-line2:#464851; --lw-fg:#e8eaf0; --lw-dim:#8d919e;
+    --lw-accent:#ff9f0a;
   }
-  *{box-sizing:border-box;margin:0;padding:0;}
-  html,body{height:100%;overflow:hidden;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
   body{
-    background:var(--bg); color:var(--fg);
+    background:var(--lw-bg);color:var(--lw-fg);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-    -webkit-font-smoothing:antialiased; user-select:none;
+    -webkit-font-smoothing:antialiased;user-select:none;font-size:12px;
   }
-  #stage{position:fixed;inset:0;overflow:hidden;
-    background:radial-gradient(circle at 50% 45%, #0c1223 0%, #04050a 70%);}
-  #stage::before{
-    content:''; position:absolute;inset:-18%;
-    background:
-      radial-gradient(circle at 28% 30%, var(--c1-glow) 0%, transparent 42%),
-      radial-gradient(circle at 74% 72%, var(--c2-glow) 0%, transparent 42%);
-    opacity:.24; filter:blur(70px);
-    animation:ambient 20s ease-in-out infinite;
-    pointer-events:none; z-index:0; transition:background .8s ease;
-  }
-  @keyframes ambient{
-    0%,100%{ transform:translate(0,0) scale(1); }
-    33%    { transform:translate(3.5%,-2.5%) scale(1.07); }
-    66%    { transform:translate(-2.5%,3%) scale(0.95); }
-  }
-  #video{
-    position:absolute;inset:0;width:100%;height:100%;
-    object-fit:contain;background:transparent;opacity:0;z-index:1;
-    transition:opacity .6s cubic-bezier(.2,.8,.3,1);
-    filter:brightness(.86) saturate(1.08);
-  }
-  #video.ready{opacity:1;}
-  #video.hidden-bg{opacity:0 !important;}
-  #canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;}
+  button,input{font-family:inherit}
+  button{cursor:pointer}
+  #app{display:flex;flex-direction:column;height:100vh;height:100dvh;width:100%;overflow:hidden}
 
-  .hud{
-    position:absolute;top:80px;right:22px;
-    display:flex;flex-direction:column;align-items:flex-end;gap:6px;
-    z-index:12;pointer-events:none;
+  /* ── 标题栏 ── */
+  .lw-titlebar{
+    flex:0 0 42px;display:flex;align-items:center;gap:14px;padding:0 16px;
+    background:linear-gradient(180deg,#2c2d32,#25262a);
+    border-bottom:1px solid #141519;box-shadow:0 1px 0 rgba(255,255,255,.04) inset;z-index:30;
   }
-  .hud-badge{
-    display:flex;align-items:center;gap:7px;
-    padding:6px 12px;border-radius:10px;
-    color:#fff;font-size:11px;font-weight:800;
-    letter-spacing:1.2px;
-    opacity:0;transform:translateY(-6px);
-    transition:opacity .3s ease, transform .3s ease;
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  }
-  .hud-badge.show{opacity:1;transform:translateY(0);}
-  .hud-badge.mic{ background:rgba(220,40,40,.88); box-shadow:0 6px 22px rgba(220,40,40,.4); }
-  .hud-badge.sys{ background:rgba(34,197,94,.88); box-shadow:0 6px 22px rgba(34,197,94,.4); }
-  .hud-badge.bpm{
-    background:rgba(15,19,32,.82);
-    border:1px solid rgba(255,255,255,.09);
-    color:var(--fg);
-  }
-  .hud-badge.bpm b{ color:var(--c1); font-variant-numeric:tabular-nums; }
-  .hud-badge.pitch{
-    background:rgba(15,19,32,.82);
-    border:1px solid rgba(255,255,255,.09);
-    color:var(--fg);
-  }
-  .hud-badge.pitch b{ color:var(--c2); font-variant-numeric:tabular-nums; }
-  .hud-dot{
-    width:7px;height:7px;border-radius:50%;background:#fff;
-    animation:hudDot 1.1s ease-in-out infinite;
-  }
-  @keyframes hudDot{
-    0%,100%{ opacity:1; transform:scale(1); }
-    50%    { opacity:.3; transform:scale(.7); }
-  }
-
-  .topbar{position:absolute;top:0;left:0;right:0;padding:18px 20px;z-index:10;pointer-events:none;}
-  .brand{
-    position:absolute;left:22px;top:20px;
-    font-size:13px;font-weight:800;letter-spacing:3px;
-    color:rgba(255,255,255,.38);pointer-events:none;
-  }
-  .brand span{
+  .lw-dots{display:flex;gap:7px;flex:0 0 auto}
+  .lw-dots i{width:11px;height:11px;border-radius:50%;display:block}
+  .lw-dots i:nth-child(1){background:#ff5f57}
+  .lw-dots i:nth-child(2){background:#febc2e}
+  .lw-dots i:nth-child(3){background:#28c840}
+  .lw-title{font-size:12.5px;font-weight:800;letter-spacing:.4px;color:#f2f3f7;white-space:nowrap}
+  .lw-title b{
     background:linear-gradient(135deg,var(--c1),var(--c2));
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-    display:inline-block;animation:brandPulse 4.5s ease-in-out infinite;
+    -webkit-background-clip:text;background-clip:text;color:transparent;font-weight:900;
   }
-  @keyframes brandPulse{
-    0%,100%{ filter:drop-shadow(0 0 5px var(--c1-glow)); }
-    50%    { filter:drop-shadow(0 0 15px var(--c1-glow)); }
+  .lw-title span{font-weight:500;color:var(--lw-dim);margin-left:6px;font-size:11px}
+  .lw-title-sep{width:1px;height:16px;background:var(--lw-line2);flex:0 0 auto}
+  .lw-proj{font-size:11px;color:var(--lw-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lw-proj b{color:#cfd2dc;font-weight:600}
+  .lw-title-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex:0 0 auto}
+  .lw-chip{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:5px;
+    background:rgba(255,255,255,.045);border:1px solid var(--lw-line);
+    color:var(--lw-dim);font-size:10.5px;font-weight:700;letter-spacing:.3px;
   }
-  .modes{
-    display:flex;gap:3px;margin:0 auto;width:max-content;padding:5px;
-    border-radius:16px;background:rgba(15,19,32,.72);
-    backdrop-filter:blur(22px) saturate(1.4);
-    -webkit-backdrop-filter:blur(22px) saturate(1.4);
-    border:1px solid rgba(255,255,255,.09);
-    box-shadow:0 10px 36px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
-    pointer-events:auto;position:relative;
+  .lw-chip.live{color:#ff6b6b}
+  .lw-chip.live i{width:6px;height:6px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 8px #ff4d4d}
+
+  /* ── 工作区三栏 ── */
+  .lw-workspace{
+    flex:1 1 auto;min-height:0;display:grid;
+    grid-template-columns:212px minmax(0,1fr) 292px;
+    gap:1px;background:#101115;
   }
-  .modes::after{
-    content:'';position:absolute;left:12%;right:12%;bottom:-1px;height:1px;
-    background:linear-gradient(90deg,transparent,var(--c1),transparent);
-    opacity:.5;transition:background .6s ease;
+  .lw-pane{background:var(--lw-panel);min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  .lw-pane-head{
+    flex:0 0 30px;display:flex;align-items:center;padding:0 12px;gap:8px;
+    background:var(--lw-panel2);border-bottom:1px solid var(--lw-line);
+    font-size:10px;font-weight:800;letter-spacing:1.6px;color:var(--lw-dim);text-transform:uppercase;
   }
+  .lw-pane-head .sub{margin-left:auto;font-size:9px;font-weight:600;letter-spacing:.5px;color:#6f7380}
+  .lw-pane-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
+  .lw-pane-scroll::-webkit-scrollbar,.params-panel::-webkit-scrollbar{width:7px}
+  .lw-pane-scroll::-webkit-scrollbar-thumb,.params-panel::-webkit-scrollbar-thumb{background:#454750;border-radius:4px}
+  .lw-pane-scroll::-webkit-scrollbar-track,.params-panel::-webkit-scrollbar-track{background:transparent}
+
+  /* ── 轨道区 ── */
+  .track{position:relative;border-bottom:1px solid #2d2e33;background:var(--lw-panel);transition:background .2s}
+  .track:hover{background:#26272c}
+  .track.active{background:#2a2b31;box-shadow:inset 2px 0 0 var(--lw-accent)}
+  .track-stripe{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--tc,var(--c1));opacity:.85}
+  .track-in{padding:9px 12px 8px 15px}
+  .track-top{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+  .track-num{
+    width:17px;height:17px;flex:0 0 auto;border-radius:3px;display:grid;place-items:center;
+    background:#33343a;color:var(--lw-dim);font-size:9px;font-weight:800;font-variant-numeric:tabular-nums;
+  }
+  .track-name{font-size:11.5px;font-weight:700;color:#dfe2ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .track-lv{margin-left:auto;display:flex;align-items:flex-end;gap:2px;height:12px;flex:0 0 auto}
+  .track-lv i{width:3px;background:var(--tc,var(--c1));border-radius:1px;opacity:.7}
+  .track-lv i:nth-child(1){height:40%}.track-lv i:nth-child(2){height:70%}.track-lv i:nth-child(3){height:100%}
+  .track-bottom{display:flex;align-items:center;gap:5px}
+  .tbtn{
+    min-width:22px;height:20px;padding:0 5px;border-radius:3px;
+    background:#313239;border:1px solid #42434b;color:#969aa6;
+    font-size:9.5px;font-weight:800;letter-spacing:.4px;transition:.18s;
+  }
+  .tbtn:hover{color:#fff;border-color:#5a5c66}
+  .tbtn.on[data-tbtn="mute"]{background:#ff453a;border-color:#ff453a;color:#fff}
+  .tbtn.on[data-tbtn="solo"]{background:#ffd60a;border-color:#ffd60a;color:#1a1a1a}
+  .tbtn.on[data-tbtn="rec"]{background:#ff2d55;border-color:#ff2d55;color:#fff}
+  .track-plugin{
+    margin-left:auto;padding:3px 6px;border-radius:3px;
+    background:rgba(255,255,255,.035);border:1px dashed #484a53;
+    color:#7e828f;font-size:9px;font-weight:600;white-space:nowrap;
+    max-width:104px;overflow:hidden;text-overflow:ellipsis;cursor:pointer;
+  }
+  .track-plugin:hover{color:var(--c1);border-color:var(--c1)}
+  .track-plugin.filled{border-style:solid;color:var(--c1);border-color:rgba(34,211,238,.4);background:rgba(34,211,238,.07)}
+  .lw-add{
+    margin-left:auto;width:19px;height:19px;border-radius:3px;border:1px solid var(--lw-line2);
+    background:#33343a;color:#b9bdc8;font-size:14px;line-height:1;display:grid;place-items:center;
+  }
+  .lw-add:hover{background:var(--lw-accent);border-color:var(--lw-accent);color:#1a1a1a}
+  .lw-empty{padding:24px 16px;text-align:center;font-size:10.5px;color:#676b76;line-height:1.8}
+
+  /* ── 中间编辑器 ── */
+  .lw-editor{min-width:0;display:flex;flex-direction:column;background:#141519}
+  .lw-toolbar{
+    flex:0 0 50px;display:flex;align-items:center;gap:10px;padding:0 14px;
+    background:var(--lw-panel);border-bottom:1px solid var(--lw-line);min-width:0;
+  }
+  .modes{display:flex;gap:2px;padding:3px;border-radius:6px;background:#191a1e;border:1px solid var(--lw-line);flex:0 0 auto}
   .mode-btn{
-    padding:9px 17px;border:0;border-radius:12px;
-    background:transparent;color:var(--muted);
-    font-size:13px;font-family:inherit;font-weight:600;
-    cursor:pointer;white-space:nowrap;letter-spacing:.4px;
-    transition:color .25s ease, background .25s ease, transform .18s ease;
+    padding:6px 11px;border:0;border-radius:4px;background:transparent;color:var(--lw-dim);
+    font-size:11px;font-weight:700;white-space:nowrap;letter-spacing:.2px;transition:.2s;
   }
-  .mode-btn:hover:not(.active){color:#fff;background:rgba(255,255,255,.07);}
-  .mode-btn:active{ transform:scale(.96); }
-  .mode-btn.active{
-    background:linear-gradient(135deg,var(--c1),var(--c2));
-    color:#04050a;font-weight:800;
-    box-shadow:0 4px 22px var(--c1-glow), inset 0 1px 0 rgba(255,255,255,.35);
-  }
-  .themes{
-    position:absolute;right:22px;top:24px;
-    display:flex;gap:9px;align-items:center;
-    padding:8px 12px;border-radius:14px;
-    background:rgba(15,19,32,.72);
-    backdrop-filter:blur(22px) saturate(1.4);
-    -webkit-backdrop-filter:blur(22px) saturate(1.4);
-    border:1px solid rgba(255,255,255,.09);
-    box-shadow:0 10px 36px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
-    pointer-events:auto;
-  }
+  .mode-btn:hover:not(.active){color:#fff;background:#2c2d33}
+  .mode-btn.active{background:linear-gradient(135deg,var(--c1),var(--c2));color:#101116;box-shadow:0 2px 12px var(--c1-glow)}
+  .themes{display:flex;gap:7px;align-items:center;padding:4px 8px;border-radius:6px;background:#191a1e;border:1px solid var(--lw-line)}
   .theme-dot{
-    width:24px;height:24px;flex-shrink:0;border-radius:50%;
-    border:2px solid rgba(255,255,255,.14);padding:0;cursor:pointer;
-    position:relative;
-    transition:transform .3s cubic-bezier(.2,.8,.3,1), border-color .25s ease, box-shadow .3s ease;
+    width:17px;height:17px;flex:0 0 auto;border-radius:50%;border:2px solid rgba(255,255,255,.14);
+    padding:0;cursor:pointer;position:relative;transition:transform .25s,border-color .25s,box-shadow .3s;
   }
-  .theme-dot:hover{transform:scale(1.18);border-color:rgba(255,255,255,.45);}
-  .theme-dot.active{
-    border-color:#fff;transform:scale(1.12);
-    box-shadow:0 0 0 2px rgba(255,255,255,.12), 0 0 18px rgba(255,255,255,.5);
+  .theme-dot:hover{transform:scale(1.15);border-color:rgba(255,255,255,.5)}
+  .theme-dot.active{border-color:#fff;transform:scale(1.1);box-shadow:0 0 0 2px rgba(255,255,255,.11),0 0 12px rgba(255,255,255,.45)}
+  .lw-toolbar-sp{flex:1 1 auto;min-width:4px}
+  .hud{display:flex;gap:6px;align-items:center;flex:0 0 auto}
+  .hud-badge{
+    display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:4px;
+    background:#191a1e;border:1px solid var(--lw-line);
+    color:var(--lw-dim);font-size:10px;font-weight:800;letter-spacing:.9px;
+    opacity:0;transform:translateY(-4px);transition:opacity .3s,transform .3s;white-space:nowrap;
   }
-  .theme-dot.active::after{
-    content:'';position:absolute;inset:-5px;border-radius:50%;
-    border:1px solid rgba(255,255,255,.28);
-    animation:dotRing 2.6s ease-out infinite;
-  }
-  @keyframes dotRing{
-    0%{ transform:scale(.9); opacity:.9; }
-    100%{ transform:scale(1.5); opacity:0; }
-  }
+  .hud-badge.show{opacity:1;transform:none}
+  .hud-badge b{font-variant-numeric:tabular-nums;font-size:11px}
+  .hud-badge.bpm b{color:var(--c1)}.hud-badge.pitch b{color:var(--c2)}
+  .hud-badge.mic{background:rgba(220,40,40,.85);border-color:#ff5b5b;color:#fff}
+  .hud-badge.sys{background:rgba(34,197,94,.85);border-color:#4ade80;color:#fff}
+  .hud-dot{width:6px;height:6px;border-radius:50%;background:#fff;animation:hudDot 1.1s ease-in-out infinite}
+  @keyframes hudDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
 
-  /* f(x) 面板 —— 关键修复：show 状态要恢复 pointer-events:auto */
-  .fx-panel{
-    position:absolute;left:24px;top:68px;
-    width:360px;max-width:calc(100vw - 48px);
-    padding:14px 16px 15px;border-radius:16px;
-    background:rgba(11,15,26,.82);
-    backdrop-filter:blur(24px) saturate(1.4);
-    -webkit-backdrop-filter:blur(24px) saturate(1.4);
-    border:1px solid rgba(255,255,255,.09);
-    box-shadow:0 14px 44px rgba(0,0,0,.58), inset 0 1px 0 rgba(255,255,255,.06);
-    z-index:9;
-    opacity:0;
-    transform:translateY(-14px) scale(.97);
-    pointer-events:none;              /* 隐藏时禁用交互 */
-    transition:opacity .42s ease, transform .42s cubic-bezier(.2,.8,.3,1);
+  #stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:#0b0d14}
+  #stage::before{
+    content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
+    background:radial-gradient(circle at 50% 45%,#101829 0%,#080a10 72%);
   }
-  .fx-panel.show{
-    opacity:1;
-    transform:translateY(0) scale(1);
-    pointer-events:auto;              /* ★ 修复：显示时允许交互 */
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;z-index:1;transition:opacity .5s;filter:brightness(.88) saturate(1.08)}
+  #video.ready{opacity:1}
+  #video.hidden-bg{opacity:0 !important}
+  #canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2}
+  .stage-label{
+    position:absolute;left:14px;bottom:12px;z-index:5;pointer-events:none;
+    display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:4px;
+    background:rgba(16,18,25,.72);border:1px solid rgba(255,255,255,.08);
+    color:#9aa0ad;font-size:9.5px;font-weight:700;letter-spacing:1px;backdrop-filter:blur(8px);
   }
-  .fx-panel::before{
-    content:'';position:absolute;left:16%;right:16%;top:-1px;height:1px;
-    background:linear-gradient(90deg,transparent,var(--c1),transparent);
-    opacity:.6;transition:background .6s ease;
-  }
-  .fx-head{display:flex;align-items:center;gap:7px;margin-bottom:9px;}
-  .fx-pulse{
-    width:6px;height:6px;border-radius:50%;
-    background:var(--c1);box-shadow:0 0 10px var(--c1-glow);
-    animation:fxPulse 1.5s ease-in-out infinite;
-  }
-  @keyframes fxPulse{
-    0%,100%{ opacity:1; transform:scale(1); }
-    50%    { opacity:.35; transform:scale(.7); }
-  }
-  .fx-title{
-    font-size:10px;font-weight:800;letter-spacing:2.4px;
-    color:var(--muted);text-transform:uppercase;
-  }
-  .fx-badge{
-    margin-left:auto;font-size:9px;font-weight:700;letter-spacing:1px;
-    color:var(--c1);padding:2px 7px;border-radius:5px;
-    background:rgba(255,255,255,.05);
-    border:1px solid rgba(255,255,255,.07);
-  }
-  .fx-graph{
-    display:block;width:100%;height:66px;border-radius:9px;
-    background:rgba(255,255,255,.025);margin-bottom:10px;
-  }
-  .fx-formula{
-    font-family:'SF Mono', ui-monospace, Menlo, Consolas, monospace;
-    font-size:11.5px;font-weight:600;color:#fff;line-height:1.7;
-    word-break:break-word;letter-spacing:.1px;min-height:2.4em;
-  }
-  .fx-formula .num{ color:var(--c1); }
-  .fx-formula .fn { color:var(--c2); }
-  .fx-formula .ph { color:#f0abfc; }
-  .fx-formula .dim{ color:var(--muted); }
-  .fx-input-wrap{
-    margin-top:10px;padding-top:10px;
-    border-top:1px solid rgba(255,255,255,.07);
-  }
-  .fx-input-row{display:flex;gap:6px;align-items:stretch;}
-  .fx-input{
-    flex:1;min-width:0;
-    padding:8px 11px;border-radius:9px;
-    background:rgba(255,255,255,.05);
-    border:1px solid rgba(255,255,255,.08);
-    color:#fff;font-family:'SF Mono', ui-monospace, Menlo, Consolas, monospace;
-    font-size:11.5px;font-weight:600;outline:none;
-    transition:border-color .2s ease, background .2s ease;
-  }
-  .fx-input:focus{
-    border-color:var(--c1);
-    background:rgba(255,255,255,.08);
-  }
-  .fx-input::placeholder{color:rgba(255,255,255,.3);}
-  .fx-input-btn{
-    padding:0 12px;border:0;border-radius:9px;
-    background:linear-gradient(135deg,var(--c1),var(--c2));
-    color:#04050a;font-weight:800;font-size:11px;font-family:inherit;
-    cursor:pointer;letter-spacing:.6px;white-space:nowrap;
-    transition:.2s ease;
-  }
-  .fx-input-btn:hover{filter:brightness(1.12);}
-  .fx-input-btn.off{
-    background:rgba(255,255,255,.08);color:var(--muted);
-  }
-  .fx-input-hint{
-    font-size:10px;color:var(--muted);margin-top:5px;
-    letter-spacing:.2px;
-  }
-
+  .stage-label i{width:5px;height:5px;border-radius:50%;background:var(--c1);box-shadow:0 0 7px var(--c1)}
   .hint{
-    position:absolute;left:50%;bottom:92px;
-    transform:translateX(-50%) translateY(10px);
-    padding:9px 18px;border-radius:11px;
-    background:rgba(13,17,29,.85);
-    backdrop-filter:blur(20px) saturate(1.4);
-    -webkit-backdrop-filter:blur(20px) saturate(1.4);
-    border:1px solid rgba(255,255,255,.09);
-    box-shadow:0 10px 30px rgba(0,0,0,.6);
-    font-size:12px;color:var(--muted);
-    letter-spacing:.3px;z-index:11;
-    opacity:0;pointer-events:none;
-    transition:opacity .5s ease, transform .5s ease;
-    white-space:nowrap;
+    position:absolute;left:50%;bottom:16px;transform:translateX(-50%) translateY(8px);z-index:8;
+    padding:8px 14px;border-radius:5px;background:rgba(20,22,30,.9);border:1px solid var(--lw-line);
+    color:var(--lw-dim);font-size:10px;letter-spacing:.2px;white-space:nowrap;
+    opacity:0;pointer-events:none;transition:opacity .4s,transform .4s;backdrop-filter:blur(10px);
   }
-  .hint.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .hint.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .hint kbd{
-    display:inline-block;padding:1px 6px;margin:0 2px;
-    font-family:inherit;font-size:11px;font-weight:700;
-    color:#fff;background:rgba(255,255,255,.1);
-    border:1px solid rgba(255,255,255,.15);
-    border-radius:5px;
+    display:inline-block;padding:1px 5px;margin:0 2px;border-radius:3px;
+    background:#34363d;border:1px solid #4b4d56;color:#e6e8ef;
+    font-size:9.5px;font-weight:800;
   }
+
+  /* ── 时间线 ── */
+  .lw-timeline{
+    flex:0 0 46px;display:flex;flex-direction:column;justify-content:center;gap:3px;
+    padding:0 14px;background:var(--lw-panel);border-top:1px solid var(--lw-line);
+  }
+  .lw-tl-row{display:flex;align-items:center;gap:10px;min-width:0}
+  .lw-tl-label{font-size:9px;font-weight:800;letter-spacing:1.3px;color:#6f7380;flex:0 0 54px}
+  .progress-wrap{
+    flex:1 1 auto;min-width:0;height:20px;border-radius:4px;overflow:hidden;
+    background:#15161a;border:1px solid var(--lw-line);
+    opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .35s,transform .35s;
+  }
+  .progress-wrap.show{opacity:1;transform:translateY(0)}
+  #waveProgress{display:block;width:100%;height:100%}
+  .lw-ruler{display:flex;justify-content:space-between;padding:0 2px;color:#60646f;font-size:9px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+
+  /* ── 检查器 ── */
+  .lw-inspector{background:var(--lw-panel)}
+  .lw-tabs{display:flex;flex:0 0 30px;background:var(--lw-panel2);border-bottom:1px solid var(--lw-line)}
+  .lw-tab{
+    flex:1;border:0;background:transparent;color:var(--lw-dim);
+    font-size:10px;font-weight:800;letter-spacing:1px;
+    border-bottom:2px solid transparent;transition:.2s;
+  }
+  .lw-tab:hover{color:#fff;background:rgba(255,255,255,.03)}
+  .lw-tab.active{color:var(--c1);border-bottom-color:var(--c1)}
+  .lw-inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px}
+  .lw-group{margin-bottom:16px}
+  .lw-group-title{
+    display:flex;align-items:center;gap:6px;margin-bottom:8px;
+    font-size:9.5px;font-weight:800;letter-spacing:1.4px;color:var(--lw-dim);text-transform:uppercase;
+  }
+  .lw-group-title::after{content:'';flex:1;height:1px;background:var(--lw-line)}
+
+  .fx-panel,.params-panel{
+    width:100%;padding:12px;border-radius:6px;
+    background:#191a1e;border:1px solid var(--lw-line);
+    transition:border-color .3s,box-shadow .3s;
+  }
+  .fx-panel{margin-bottom:12px}
+  .fx-panel.show,.params-panel.show{border-color:rgba(34,211,238,.55);box-shadow:0 0 0 1px rgba(34,211,238,.12),0 0 18px rgba(34,211,238,.1)}
+  .fx-head{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .fx-pulse{width:6px;height:6px;border-radius:50%;background:var(--c1);box-shadow:0 0 9px var(--c1-glow);animation:fxPulse 1.5s ease-in-out infinite}
+  @keyframes fxPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+  .fx-title{font-size:9.5px;font-weight:800;letter-spacing:1.4px;color:var(--lw-dim);text-transform:uppercase}
+  .fx-badge{margin-left:auto;font-size:8.5px;font-weight:800;letter-spacing:.8px;color:var(--c1);padding:2px 6px;border-radius:3px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+  .fx-graph{display:block;width:100%;height:64px;border-radius:4px;background:#131418;margin-bottom:9px}
+  .fx-formula{
+    font-family:'SF Mono',ui-monospace,Menlo,Consolas,monospace;
+    font-size:10.5px;font-weight:600;color:#fff;line-height:1.6;word-break:break-word;min-height:2.4em;
+  }
+  .fx-formula .num{color:var(--c1)}.fx-formula .fn{color:var(--c2)}.fx-formula .ph{color:#f0abfc}.fx-formula .dim{color:var(--lw-dim)}
+  .fx-input-wrap{margin-top:9px;padding-top:9px;border-top:1px solid var(--lw-line)}
+  .fx-input-row{display:flex;gap:5px;align-items:stretch}
+  .fx-input{
+    flex:1;min-width:0;padding:7px 9px;border-radius:4px;
+    background:#101115;border:1px solid var(--lw-line);color:#fff;
+    font-family:'SF Mono',ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;font-weight:600;outline:none;
+  }
+  .fx-input:focus{border-color:var(--c1);background:#15161b}
+  .fx-input::placeholder{color:#5d616c}
+  .fx-input-btn{
+    padding:0 10px;border:0;border-radius:4px;
+    background:linear-gradient(135deg,var(--c1),var(--c2));color:#101116;
+    font-weight:800;font-size:10px;letter-spacing:.4px;transition:.2s;
+  }
+  .fx-input-btn:hover{filter:brightness(1.12)}
+  .fx-input-btn.off{background:#2d2e34;color:var(--lw-dim)}
+  .fx-input-hint{font-size:9px;color:#6b6f7a;margin-top:5px;line-height:1.5}
+
+  .pp-title{
+    display:flex;align-items:center;gap:7px;font-size:9.5px;font-weight:800;
+    letter-spacing:1.4px;color:var(--lw-dim);text-transform:uppercase;margin-bottom:10px;
+  }
+  .pp-section{
+    font-size:9px;font-weight:800;letter-spacing:1.4px;color:#6d717c;
+    text-transform:uppercase;margin:14px 0 9px;padding-top:10px;border-top:1px solid var(--lw-line);
+  }
+  .pp-section:first-of-type{margin-top:0;padding-top:0;border-top:0}
+  .pp-row{margin-bottom:10px}
+  .pp-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:10.5px;color:#b9bdc8;font-weight:600}
+  .pp-val{font-variant-numeric:tabular-nums;color:var(--c1);font-weight:800;font-size:10px}
+  .pp-range{width:100%;height:3px}
+  .pp-reset{
+    display:block;width:100%;padding:8px;margin-top:12px;border-radius:4px;
+    background:#2b2c32;border:1px solid var(--lw-line);color:var(--lw-dim);
+    font-size:10px;font-weight:800;letter-spacing:1px;transition:.2s;
+  }
+  .pp-reset:hover{color:#fff;background:#34353c;border-color:var(--lw-line2)}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:3px;border-radius:99px;background:#3b3d45;outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--c1-glow),0 1px 5px rgba(0,0,0,.7);transition:transform .15s}
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+  input[type=range]::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--c1-glow)}
+  .lw-tip{display:flex;gap:8px;padding:9px 10px;border-radius:5px;background:#191a1e;border:1px solid var(--lw-line);color:#7c808c;font-size:10px;line-height:1.6}
+  .lw-tip b{color:var(--lw-accent);font-weight:800;white-space:nowrap}
+
+  /* ── 舞台 ── */
+  #stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:radial-gradient(circle at 50% 45%,#0d1220 0%,#05060a 72%)}
+  #stage::before{
+    content:'';position:absolute;inset:-18%;pointer-events:none;z-index:0;
+    background:radial-gradient(circle at 28% 30%,var(--c1-glow) 0%,transparent 42%),
+               radial-gradient(circle at 74% 72%,var(--c2-glow) 0%,transparent 42%);
+    opacity:.24;filter:blur(70px);animation:ambient 20s ease-in-out infinite;transition:background .8s ease;
+  }
+  @keyframes ambient{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(3.5%,-2.5%) scale(1.07)}66%{transform:translate(-2.5%,3%) scale(.95)}}
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent;opacity:0;z-index:1;transition:opacity .6s cubic-bezier(.2,.8,.3,1);filter:brightness(.86) saturate(1.08)}
+  #video.ready{opacity:1}#video.hidden-bg{opacity:0 !important}
+  #canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2}
+  .lw-stage-tag{
+    position:absolute;left:12px;top:10px;z-index:13;pointer-events:none;
+    padding:4px 9px;border-radius:4px;background:rgba(16,17,21,.7);border:1px solid rgba(255,255,255,.1);
+    color:#7e828f;font-size:9.5px;font-weight:800;letter-spacing:1.2px;backdrop-filter:blur(8px);
+  }
+  .lw-stage-tag b{color:var(--c1)}
+  .hint{
+    position:absolute;left:50%;bottom:14px;transform:translateX(-50%) translateY(8px);
+    padding:7px 14px;border-radius:5px;background:rgba(20,21,25,.9);border:1px solid var(--lw-line);
+    box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:10.5px;color:var(--lw-dim);letter-spacing:.2px;
+    z-index:12;opacity:0;pointer-events:none;white-space:nowrap;transition:opacity .45s,transform .45s;
+  }
+  .hint.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .hint kbd{display:inline-block;padding:1px 5px;margin:0 2px;font-family:inherit;font-size:10px;font-weight:700;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:3px}
+
+  /* ── 传输条 ── */
+  .lw-transport{
+    flex:0 0 62px;display:flex;align-items:center;gap:14px;padding:0 14px;
+    background:linear-gradient(180deg,#25262b,#202126);border-top:1px solid #101115;z-index:20;min-width:0;
+  }
+  .controls{
+    display:flex;align-items:center;gap:5px;width:100%;min-width:0;
+    opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .45s,transform .45s;
+  }
+  .controls.show{opacity:1;pointer-events:auto;transform:translateY(0)}
+  .lw-tgroup{display:flex;align-items:center;gap:5px;flex:0 0 auto;padding-right:11px;border-right:1px solid var(--lw-line)}
+  .lw-tgroup:last-child{border-right:0;padding-right:0}
+  .lw-tgroup.center{flex:1 1 auto;min-width:60px;border-right:0}
+  .btn{
+    display:grid;place-items:center;width:30px;height:30px;flex:0 0 auto;border-radius:5px;
+    border:1px solid var(--lw-line);background:#2e2f35;color:#c3c7d1;transition:.18s;
+  }
+  .btn:hover{background:#3a3b43;border-color:var(--lw-line2);color:#fff}
+  .btn:active{transform:scale(.94)}
+  .btn.on{background:linear-gradient(135deg,var(--c1),var(--c2));color:#101116;border-color:transparent;box-shadow:0 2px 12px var(--c1-glow)}
+  .btn.mic.on{background:linear-gradient(135deg,#ef4444,#f97316);color:#fff;box-shadow:0 2px 12px rgba(239,68,68,.5)}
+  .btn.sys.on{background:linear-gradient(135deg,#22c55e,#06b6d4);color:#fff;box-shadow:0 2px 12px rgba(34,197,94,.5)}
+  .btn.midi.on{background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;box-shadow:0 2px 12px rgba(168,85,247,.5)}
+  .btn.primary{width:38px;height:38px;border-radius:6px;background:linear-gradient(135deg,var(--c1),var(--c2));color:#101116;border-color:transparent;box-shadow:0 3px 16px var(--c1-glow),inset 0 1px 0 rgba(255,255,255,.3)}
+  .btn.primary:hover{filter:brightness(1.12)}
+  .fx-label{font-family:'Times New Roman',Georgia,'Songti SC',serif;font-style:italic;font-weight:700;font-size:12px;line-height:1}
+  .time{font-size:10.5px;color:var(--lw-dim);font-variant-numeric:tabular-nums;min-width:36px;text-align:center;flex:0 0 auto;font-weight:700}
+  #durTime{min-width:44px}
+  #seek{flex:1 1 auto;min-width:36px}
+  #vol{width:50px;flex:0 0 auto}
+  .lw-tp-tag{font-size:9px;font-weight:800;letter-spacing:1.3px;color:#676b76;white-space:nowrap;flex:0 0 auto}
+
+  /* ── 拖放遮罩 ── */
+  .drop{position:absolute;inset:0;z-index:25;display:grid;place-items:center;padding:20px;background:rgba(8,9,13,.86);backdrop-filter:blur(10px);transition:opacity .45s,visibility .45s}
+  .drop.hidden{opacity:0;visibility:hidden;pointer-events:none}
+  .drop-card{
+    width:min(430px,100%);padding:32px 28px 28px;border-radius:10px;text-align:center;
+    background:#1d1e23;border:1.5px dashed #494b55;box-shadow:0 20px 60px rgba(0,0,0,.6);
+    transition:.3s cubic-bezier(.2,.8,.3,1);cursor:pointer;position:relative;
+  }
+  .drop-card:hover{border-color:#6c6f7c;background:#22232a;transform:translateY(-3px)}
+  .drop-card.over{border-color:var(--c1);background:#232731;transform:scale(1.02);box-shadow:0 0 60px var(--c1-glow)}
+  .drop-icon{width:58px;height:58px;margin:0 auto 18px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,rgba(34,211,238,.16),rgba(168,85,247,.16));border:1px solid rgba(255,255,255,.1);color:var(--c1)}
+  .drop-card h2{font-size:16px;font-weight:800;margin-bottom:8px;letter-spacing:.3px}
+  .drop-card p{font-size:11px;color:var(--lw-dim);line-height:1.7;margin-bottom:20px}
+  .pick-btn{padding:11px 30px;border:0;border-radius:5px;background:linear-gradient(135deg,var(--c1),var(--c2));color:#101116;font-size:12px;font-weight:800;font-family:inherit;letter-spacing:.5px;box-shadow:0 5px 20px var(--c1-glow);transition:.2s}
+  .pick-btn:hover{filter:brightness(1.12);transform:translateY(-2px)}
+  .extra-links{display:flex;justify-content:center;gap:4px;margin-top:12px;flex-wrap:wrap}
+  .extra-link{
+    display:inline-flex;align-items:center;gap:5px;background:none;border:0;color:var(--lw-dim);
+    font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;padding:6px 10px;border-radius:4px;transition:.2s;
+  }
+  .extra-link:hover{color:#fff;background:rgba(255,255,255,.06)}
 
   .toast{
-    position:fixed;left:50%;top:80px;transform:translateX(-50%);
-    padding:11px 20px;border-radius:12px;
-    background:rgba(220,50,50,.92);
-    color:#fff;font-size:13px;font-weight:600;
-    box-shadow:0 10px 30px rgba(0,0,0,.5);
-    z-index:100;max-width:min(480px, 90vw);text-align:center;
-    line-height:1.6;
-    animation:toastIn .3s cubic-bezier(.2,.8,.3,1);
+    position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:100;
+    padding:10px 18px;border-radius:5px;background:rgba(220,50,50,.94);color:#fff;
+    font-size:12px;font-weight:600;box-shadow:0 8px 26px rgba(0,0,0,.5);
+    max-width:min(480px,90vw);text-align:center;line-height:1.6;animation:toastIn .3s cubic-bezier(.2,.8,.3,1);
   }
-  .toast.info{ background:rgba(34,197,94,.92); }
-  @keyframes toastIn{
-    from{ opacity:0; transform:translateX(-50%) translateY(-10px); }
-    to  { opacity:1; transform:translateX(-50%) translateY(0); }
-  }
+  .toast.info{background:rgba(34,197,94,.94)}
+  @keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
 
-  /* 参数面板 —— 同样确认 show 状态有 pointer-events:auto */
-  .params-panel{
-    position:absolute;right:24px;top:76px;
-    width:300px;max-width:calc(100vw - 48px);
-    max-height:calc(100vh - 200px);
-    overflow-y:auto;
-    padding:16px 18px;
-    border-radius:16px;
-    background:rgba(11,15,26,.9);
-    backdrop-filter:blur(26px) saturate(1.4);
-    -webkit-backdrop-filter:blur(26px) saturate(1.4);
-    border:1px solid rgba(255,255,255,.09);
-    box-shadow:0 14px 44px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.06);
-    z-index:9;
-    opacity:0;
-    transform:translateX(16px);
-    pointer-events:none;
-    transition:opacity .42s ease, transform .42s cubic-bezier(.2,.8,.3,1);
+  @media(max-width:1180px){.lw-workspace{grid-template-columns:180px minmax(0,1fr) 252px}.lw-tp-tag{display:none}}
+  @media(max-width:920px){
+    .lw-workspace{grid-template-columns:minmax(0,1fr) 250px}
+    .lw-pane.tracks{display:none}
+    .lw-title span,.lw-proj,.lw-title-sep{display:none}
+    .lw-toolbar{gap:7px;padding:0 9px}
+    .mode-btn{padding:6px 8px;font-size:10.5px}
   }
-  .params-panel.show{
-    opacity:1;
-    transform:translateX(0);
-    pointer-events:auto;              /* ★ 关键 */
-  }
-  .params-panel::-webkit-scrollbar{width:6px;}
-  .params-panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:3px;}
-  .pp-title{
-    display:flex;align-items:center;gap:8px;
-    font-size:10px;font-weight:800;letter-spacing:2.4px;
-    color:var(--muted);text-transform:uppercase;
-    margin-bottom:14px;
-    padding-bottom:11px;
-    border-bottom:1px solid rgba(255,255,255,.07);
-  }
-  .pp-title svg{color:var(--c1);}
-  .pp-row{margin-bottom:14px;}
-  .pp-row:last-of-type{margin-bottom:6px;}
-  .pp-label{
-    display:flex;justify-content:space-between;
-    font-size:11.5px;font-weight:600;
-    color:#c9d2e0;letter-spacing:.3px;
-    margin-bottom:6px;
-  }
-  .pp-val{
-    color:var(--c1);font-family:'SF Mono', ui-monospace, monospace;
-    font-variant-numeric:tabular-nums;
-  }
-  .pp-range{
-    -webkit-appearance:none;appearance:none;
-    width:100%;height:4px;border-radius:99px;
-    background:rgba(255,255,255,.14);
-    outline:none;cursor:pointer;
-  }
-  .pp-range::-webkit-slider-thumb{
-    -webkit-appearance:none;
-    width:13px;height:13px;border-radius:50%;
-    background:#fff;
-    box-shadow:0 0 0 3px var(--c1-glow),0 2px 8px rgba(0,0,0,.6);
-    transition:transform .15s ease;
-  }
-  .pp-range::-webkit-slider-thumb:hover{transform:scale(1.18);}
-  .pp-range::-moz-range-thumb{
-    width:13px;height:13px;border:0;border-radius:50%;
-    background:#fff;box-shadow:0 0 0 3px var(--c1-glow);
-  }
-  .pp-reset{
-    display:block;width:100%;
-    padding:10px;margin-top:14px;
-    border:1px solid rgba(255,255,255,.1);
-    border-radius:10px;
-    background:rgba(255,255,255,.05);
-    color:var(--muted);font-size:11.5px;font-weight:700;
-    font-family:inherit;letter-spacing:1px;cursor:pointer;
-    transition:.2s ease;
-  }
-  .pp-reset:hover{color:#fff;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);}
-  .pp-section{
-    font-size:9.5px;font-weight:800;letter-spacing:1.6px;
-    color:var(--muted);text-transform:uppercase;
-    margin:16px 0 10px;
-    padding-top:12px;
-    border-top:1px solid rgba(255,255,255,.05);
-  }
-
-  .progress-wrap{
-    position:absolute;left:50%;bottom:78px;
-    transform:translateX(-50%) translateY(8px);
-    width:min(1160px, calc(100% - 20px));
-    height:26px;
-    border-radius:8px;
-    overflow:hidden;
-    background:rgba(13,17,29,.7);
-    border:1px solid rgba(255,255,255,.06);
-    z-index:9;
-    opacity:0;pointer-events:none;
-    transition:opacity .4s ease, transform .4s ease;
-  }
-  .progress-wrap.show{opacity:1;transform:translateX(-50%) translateY(0);}
-  #waveProgress{display:block;width:100%;height:100%;}
-
-  .controls{
-    position:absolute;left:50%;bottom:26px;
-    transform:translateX(-50%) translateY(16px);
-    width:min(1180px, calc(100% - 16px));
-    display:flex;align-items:center;gap:6px;padding:11px 14px;
-    border-radius:20px;background:rgba(13,17,29,.78);
-    backdrop-filter:blur(26px) saturate(1.4);
-    -webkit-backdrop-filter:blur(26px) saturate(1.4);
-    border:1px solid rgba(255,255,255,.09);
-    box-shadow:0 16px 50px rgba(0,0,0,.68), inset 0 1px 0 rgba(255,255,255,.07);
-    z-index:10;opacity:0;pointer-events:none;
-    transition:opacity .5s ease, transform .5s cubic-bezier(.2,.8,.3,1);
-  }
-  .controls.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0);}
-  .controls::before{
-    content:'';position:absolute;left:15%;right:15%;top:-1px;height:1px;
-    background:linear-gradient(90deg,transparent,var(--c1),transparent);
-    opacity:.45;
-  }
-  .btn{
-    display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;
-    border:1px solid rgba(255,255,255,.06);border-radius:11px;
-    background:rgba(255,255,255,.06);color:#fff;cursor:pointer;
-    position:relative;
-    transition:background .2s ease, transform .15s ease, box-shadow .25s ease, border-color .2s ease;
-  }
-  .btn:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.18);box-shadow:0 0 18px rgba(255,255,255,.1);}
-  .btn:active{ transform:scale(.93); }
-  .btn.on{
-    background:linear-gradient(135deg,var(--c1),var(--c2));
-    color:#04050a;border-color:transparent;
-    box-shadow:0 4px 20px var(--c1-glow);
-  }
-  .btn.mic.on{
-    background:linear-gradient(135deg,#ef4444,#f97316);color:#fff;
-    box-shadow:0 4px 20px rgba(239,68,68,.55);
-  }
-  .btn.sys.on{
-    background:linear-gradient(135deg,#22c55e,#06b6d4);color:#fff;
-    box-shadow:0 4px 20px rgba(34,197,94,.55);
-  }
-  .btn.midi.on{
-    background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;
-    box-shadow:0 4px 20px rgba(168,85,247,.55);
-  }
-  .btn.primary{
-    width:44px;height:44px;border-radius:14px;
-    background:linear-gradient(135deg,var(--c1),var(--c2));
-    color:#04050a;border-color:transparent;
-    box-shadow:0 5px 24px var(--c1-glow), inset 0 1px 0 rgba(255,255,255,.4);
-  }
-  .btn.primary:hover{ filter:brightness(1.12); transform:scale(1.04); }
-  .btn.primary:active{ transform:scale(.96); }
-  .fx-label{
-    font-family:'Times New Roman', Georgia, 'Songti SC', serif;
-    font-style:italic;font-weight:700;font-size:13px;
-    letter-spacing:.5px;line-height:1;transform:translateY(-.5px);
-  }
-  .time{
-    font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;
-    min-width:36px;text-align:center;flex-shrink:0;
-    font-weight:600;letter-spacing:.3px;
-  }
-  #durTime{ min-width:42px; }
-  input[type=range]{
-    -webkit-appearance:none;appearance:none;height:4px;border-radius:99px;
-    background:rgba(255,255,255,.15);outline:none;cursor:pointer;
-  }
-  input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none;width:13px;height:13px;border-radius:50%;
-    background:#fff;box-shadow:0 0 0 3px var(--c1-glow),0 2px 8px rgba(0,0,0,.7);
-    transition:transform .16s ease;
-  }
-  input[type=range]::-webkit-slider-thumb:hover{ transform:scale(1.22); }
-  input[type=range]::-moz-range-thumb{
-    width:13px;height:13px;border:0;border-radius:50%;
-    background:#fff;box-shadow:0 0 0 3px var(--c1-glow);
-  }
-  #seek{flex:1;min-width:40px;}
-  #vol{width:54px;flex-shrink:0;}
-
-  .drop{
-    position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:24px;
-    transition:opacity .5s ease, visibility .5s;
-  }
-  .drop.hidden{opacity:0;visibility:hidden;pointer-events:none;}
-  .drop-card{
-    width:min(480px,100%);padding:44px 34px 38px;border-radius:28px;
-    text-align:center;background:rgba(15,20,34,.6);
-    backdrop-filter:blur(20px) saturate(1.3);
-    -webkit-backdrop-filter:blur(20px) saturate(1.3);
-    border:1.5px dashed rgba(255,255,255,.16);
-    box-shadow:0 24px 70px rgba(0,0,0,.5);
-    transition:.35s cubic-bezier(.2,.8,.3,1);cursor:pointer;
-    position:relative;overflow:hidden;
-  }
-  .drop-card::before{
-    content:'';position:absolute;inset:-50%;
-    background:conic-gradient(from 0deg,transparent,var(--c1-glow),transparent 30%);
-    animation:spinSlow 6s linear infinite;opacity:.5;pointer-events:none;
-  }
-  @keyframes spinSlow{ to{ transform:rotate(360deg); } }
-  .drop-card > *{ position:relative; z-index:1; }
-  .drop-card:hover{
-    border-color:rgba(255,255,255,.32);background:rgba(20,28,48,.68);
-    transform:translateY(-4px);
-    box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 60px var(--c1-glow);
-  }
-  .drop-card.over{
-    border-color:var(--c1);background:rgba(20,30,52,.8);
-    transform:scale(1.03);box-shadow:0 0 80px var(--c1-glow);
-  }
-  .drop-icon{
-    width:80px;height:80px;margin:0 auto 24px;display:grid;place-items:center;
-    border-radius:26px;
-    background:linear-gradient(135deg,var(--c1-glow),var(--c2-glow));
-    border:1px solid rgba(255,255,255,.12);color:var(--c1);
-    animation:float 3.6s ease-in-out infinite;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
-  }
-  @keyframes float{
-    0%,100%{ transform:translateY(0) rotate(0deg); }
-    50%    { transform:translateY(-9px) rotate(3deg); }
-  }
-  .drop-card h2{font-size:20px;font-weight:700;margin-bottom:10px;letter-spacing:.5px;}
-  .drop-card p{font-size:13px;color:var(--muted);line-height:1.75;margin-bottom:22px;}
-  .pick-btn{
-    padding:13px 38px;border:0;border-radius:14px;
-    background:linear-gradient(135deg,var(--c1),var(--c2));
-    color:#04050a;font-size:14px;font-weight:800;font-family:inherit;
-    cursor:pointer;letter-spacing:.8px;
-    box-shadow:0 8px 30px var(--c1-glow), inset 0 1px 0 rgba(255,255,255,.4);
-    transition:.22s ease;
-  }
-  .pick-btn:hover{ filter:brightness(1.12); transform:translateY(-2px); }
-  .pick-btn:active{ transform:translateY(0) scale(.97); }
-
-  .extra-links{
-    display:flex;justify-content:center;gap:4px;margin-top:14px;
-    flex-wrap:wrap;
-  }
-  .extra-link{
-    background:none;border:0;
-    color:var(--muted);font-family:inherit;
-    font-size:12px;font-weight:600;letter-spacing:.4px;
-    cursor:pointer;padding:7px 12px;border-radius:9px;
-    transition:.2s ease;
-    display:inline-flex;align-items:center;gap:5px;
-  }
-  .extra-link:hover{color:#fff;background:rgba(255,255,255,.06);}
-
-  @media (max-width:1000px){ .brand{ display:none; } }
-  @media (max-width:820px){
-    .topbar{ padding:12px 10px; }
-    .modes{ padding:4px; border-radius:14px; }
-    .mode-btn{ padding:8px 12px; font-size:12px; }
-    .themes{ right:10px; top:14px; padding:6px 9px; gap:7px; border-radius:12px; }
-    .theme-dot{ width:20px; height:20px; }
-    .controls{ gap:4px; padding:9px 10px; bottom:14px; border-radius:17px; }
-    .btn{ width:29px; height:29px; border-radius:9px; }
-    .btn.primary{ width:38px; height:38px; border-radius:12px; }
-    .time{ font-size:10.5px; min-width:28px; }
-    #vol{ width:38px; }
-    .fx-panel{ left:12px; top:58px; width:min(320px, calc(100vw - 24px)); padding:12px 13px 13px; border-radius:14px; }
-    .fx-graph{ height:54px; }
-    .fx-formula{ font-size:10.5px; }
-    .fx-input{ font-size:10.5px; }
-    .params-panel{ right:10px; top:60px; width:min(270px, calc(100vw - 20px)); padding:13px 15px; }
-    .hint{ font-size:10px; padding:6px 10px; bottom:78px; }
-    .hud{ top:58px; right:10px; }
-    .hud-badge{ font-size:9.5px; padding:5px 9px; }
-    .progress-wrap{ bottom:64px; height:20px; width:calc(100% - 16px); }
-    .drop-card{ padding:34px 22px 30px; border-radius:24px; }
-    .drop-card h2{ font-size:17px; }
-    .drop-icon{ width:66px; height:66px; border-radius:22px; }
-  }
-  @media (max-width:640px){
-    #homeBtn, #bloomBtn, #loopBtn, #midiBtn, #stereoBtn{ display:none; }
-    .themes{ gap:5px; padding:5px 8px; }
-    .theme-dot{ width:18px; height:18px; }
-    #vol{ display:none; }
-    .mode-btn{ padding:7px 10px; font-size:11.5px; }
-    .btn{ width:27px; height:27px; }
-    .btn.primary{ width:36px; height:36px; }
+  @media(max-width:680px){
+    .lw-workspace{grid-template-columns:minmax(0,1fr)}
+    .lw-pane.inspector{display:none}
+    .lw-titlebar{flex-basis:38px;padding:0 11px}
+    .lw-chip{display:none}
+    .lw-toolbar{flex-wrap:wrap;flex-basis:auto;min-height:48px;padding:5px 8px}
+    .hud{display:none}
+    #homeBtn,#bloomBtn,#loopBtn,#midiBtn,#stereoBtn{display:none}
+    #vol{display:none}
+    .lw-tgroup.wextra{display:none}
+    .lw-transport{flex-basis:54px;padding:0 8px}
+    .lw-tp-tag{display:none}
+    .hint{font-size:9px;white-space:normal;text-align:center;width:max-content;max-width:90%}
   }
 </style>
 <style>
@@ -595,2113 +402,1060 @@
 .afd-card a.afd-support{display:inline-block;background:linear-gradient(135deg,#ffa64d,#ff6a00);color:#fff;padding:12px 28px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;box-shadow:0 6px 18px rgba(255,106,0,.35);}
 .afd-card a.afd-support:active{transform:translateY(1px);}
 @media(max-width:520px){.afd-bar{font-size:13px;gap:10px;}.afd-bar a.afd-go{padding:6px 12px;}}
+
+  .lw-act{border:1px solid var(--lw-line2);background:#2e2f35;color:#c3c7d1;border-radius:4px;padding:5px 10px;font-size:10.5px;font-weight:800;letter-spacing:.3px;transition:.18s}
+  .lw-act:hover{background:#3a3b43;color:#fff}
+  .lw-act.primary{border-color:var(--lw-accent);background:var(--lw-accent);color:#1a1a1a}
+  .lw-act.primary:hover{filter:brightness(1.1)}
+  .track-dur{margin-left:auto;color:#6f7380;font-size:9px;font-weight:700;font-variant-numeric:tabular-nums}
+  .track-x{border:0;background:none;color:#777b86;font-size:14px;line-height:1;padding:0 2px;transition:.15s}
+  .track-x:hover{color:#ff6b6b}
+  .track-controls{display:flex;align-items:center;gap:5px;margin-bottom:7px}
+  .trk-vol{flex:1;min-width:30px;height:3px}
+  .trk-gain{width:26px;text-align:right;color:#8d919e;font-size:9px;font-weight:700;font-variant-numeric:tabular-nums}
+  .tbtn.muted.on{background:#ff453a;border-color:#ff453a;color:#fff}
+  .tbtn.solo.on{background:#ffd60a;border-color:#ffd60a;color:#1a1a1a}
+  .clip{position:relative;height:34px;border-radius:4px;background:#15161a;border:1px solid var(--lw-line);overflow:hidden;cursor:grab}
+  .clip:active{cursor:grabbing}
+  .clip-cv{display:block;width:100%;height:100%;pointer-events:none}
+  .clip-in,.clip-out{position:absolute;top:0;bottom:0;width:7px;background:var(--tc,var(--c1));opacity:.85;cursor:ew-resize;z-index:3}
+  .clip-in{left:0;border-right:2px solid rgba(255,255,255,.5)}
+  .clip-out{right:0;border-left:2px solid rgba(255,255,255,.5)}
+  .clip-play{position:absolute;top:0;bottom:0;width:1px;background:#fff;box-shadow:0 0 6px #fff;z-index:4;display:none}
+  .track-foot{display:flex;gap:9px;margin-top:5px;font-size:8.5px;color:#6f7380;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+  .track-foot b{color:#a9adba;font-variant-numeric:tabular-nums}
+  .clip-hint{margin-left:auto;color:#575b66;overflow:hidden;text-overflow:ellipsis}
+  #stage.no-bg::before{display:none}
 </style>
 </head>
 <body>
+<div id="app">
 
-<div id="stage">
-  <video id="video" playsinline></video>
-  <canvas id="canvas"></canvas>
+  <header class="lw-titlebar">
+    <div class="lw-dots"><i></i><i></i><i></i></div>
+    <div class="lw-title"><b>logic-web</b><span>音频可视化工作台</span></div>
+    <div class="lw-title-sep"></div>
+    <div class="lw-proj">项目：<b>Untitled Project</b> · 48 kHz · 24-bit</div>
+    <div class="lw-title-right">
+      <span class="lw-chip" id="trackTotal">0 轨</span>
+      <span class="lw-chip" id="mixStatus">STOPPED</span>
+      <button class="lw-act" id="clearBtn" title="清空所有轨道">清空</button>
+      <button class="lw-act primary" id="exportBtn" title="混音并导出 WAV">导出 WAV</button>
+    </div>
+  </header>
 
-  <div class="topbar">
-    <div class="brand">音<span>波</span> · VISUALIZER</div>
-    <div class="modes" id="modes">
-      <button class="mode-btn active" data-mode="bars">频谱柱</button>
-      <button class="mode-btn" data-mode="circle">环形波</button>
-      <button class="mode-btn" data-mode="wave">波形线</button>
-      <button class="mode-btn" data-mode="particles">粒子</button>
-    </div>
-    <div class="themes" id="themes"></div>
-  </div>
+  <div class="lw-workspace">
 
-  <div class="hud" id="hud">
-    <div class="hud-badge" id="srcLive">
-      <span class="hud-dot"></span> <span id="srcLiveText">LIVE</span>
-    </div>
-    <div class="hud-badge bpm" id="bpmBadge">
-      BPM <b id="bpmVal">—</b>
-    </div>
-    <div class="hud-badge pitch" id="pitchBadge">
-      PITCH <b id="pitchVal">—</b>
-    </div>
-  </div>
-
-  <div class="fx-panel" id="fxPanel">
-    <div class="fx-head">
-      <span class="fx-pulse"></span>
-      <span class="fx-title">实时谐波分解</span>
-      <span class="fx-badge" id="fxBadge">REAL</span>
-    </div>
-    <canvas class="fx-graph" id="fxGraph"></canvas>
-    <div class="fx-formula" id="fxFormula">f(x) = 0</div>
-    <div class="fx-input-wrap">
-      <div class="fx-input-row">
-        <input class="fx-input" id="fxInput" type="text" placeholder="sin(x)+0.5*sin(3*x)" spellcheck="false" autocomplete="off">
-        <button class="fx-input-btn off" id="fxApplyBtn">应用</button>
+    <!-- 轨道区 -->
+    <aside class="lw-pane tracks">
+      <div class="lw-pane-head">轨道 <button class="lw-add" id="addTrackBtn" title="新建轨道">+</button><span class="sub" id="trackCount">3</span></div>
+      <div class="lw-pane-scroll" id="trackList"></div>
+      <div class="lw-pane-head" style="border-top:1px solid var(--lw-line)">混音总线 <span class="sub">BUS</span></div>
+      <div style="padding:10px 12px">
+        <div class="lw-tip"><b>接口</b><span>多轨混音 / 裁剪 / 导出已开放。可用 LogicWeb.setTrackGain()、LogicWeb.setClip() 控制。</span></div>
       </div>
-      <div class="fx-input-hint">回车应用 · 再点按钮切回音频驱动</div>
-    </div>
-  </div>
+        </aside>
 
-  <div class="params-panel" id="paramsPanel">
-    <div class="pp-title">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3"/>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-      </svg>
-      参数调整
-    </div>
-    <div class="pp-section">可视化</div>
-    <div class="pp-row">
-      <div class="pp-label"><span>柱状图数量</span><span class="pp-val" id="pvBars">72</span></div>
-      <input class="pp-range" id="prBars" type="range" min="16" max="192" step="4" value="72">
-    </div>
-    <div class="pp-row">
-      <div class="pp-label"><span>环形波数量</span><span class="pp-val" id="pvCircle">128</span></div>
-      <input class="pp-range" id="prCircle" type="range" min="32" max="256" step="8" value="128">
-    </div>
-    <div class="pp-row">
-      <div class="pp-label"><span>波形平滑度</span><span class="pp-val" id="pvWave">0.35</span></div>
-      <input class="pp-range" id="prWave" type="range" min="0.1" max="0.8" step="0.05" value="0.35">
-    </div>
-    <div class="pp-row">
-      <div class="pp-label"><span>粒子密度</span><span class="pp-val" id="pvPtc">9</span></div>
-      <input class="pp-range" id="prPtc" type="range" min="1" max="20" step="1" value="9">
-    </div>
-    <div class="pp-section">特效</div>
-    <div class="pp-row">
-      <div class="pp-label"><span>节拍灵敏度</span><span class="pp-val" id="pvBeat">1.38</span></div>
-      <input class="pp-range" id="prBeat" type="range" min="1.05" max="2.2" step="0.02" value="1.38">
-    </div>
-    <div class="pp-row">
-      <div class="pp-label"><span>泛光强度</span><span class="pp-val" id="pvBloom">0.36</span></div>
-      <input class="pp-range" id="prBloom" type="range" min="0" max="0.7" step="0.02" value="0.36">
-    </div>
-    <div class="pp-row">
-      <div class="pp-label"><span>泛光半径</span><span class="pp-val" id="pvBlur">9</span></div>
-      <input class="pp-range" id="prBlur" type="range" min="2" max="20" step="1" value="9">
-    </div>
-    <button class="pp-reset" id="ppReset">恢复默认</button>
-  </div>
-
-  <div class="progress-wrap" id="progressWrap">
-    <canvas id="waveProgress"></canvas>
-  </div>
-
-  <div class="hint" id="hint">
-    <kbd>空格</kbd>播放 · <kbd>M</kbd>麦克风 · <kbd>S</kbd>系统音频 · <kbd>B</kbd>背景 · <kbd>F</kbd>函数 · <kbd>Esc</kbd>返回
-  </div>
-
-  <div class="controls" id="controls">
-    <button class="btn" id="openBtn" title="打开文件">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>
-      </svg>
-    </button>
-    <button class="btn primary" id="playBtn" title="播放 / 暂停"></button>
-    <span class="time" id="curTime">0:00</span>
-    <input type="range" id="seek" min="0" max="1000" value="0" step="1">
-    <span class="time" id="durTime">-0:00</span>
-    <input type="range" id="vol" min="0" max="1" step="0.01" value="1">
-    <button class="btn" id="loopBtn" title="循环 (L)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
-        <path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
-      </svg>
-    </button>
-    <button class="btn on" id="beatBtn" title="节拍脉冲 (K)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 12h3l2-7 4 14 2-7h7"/>
-      </svg>
-    </button>
-    <button class="btn on" id="bloomBtn" title="泛光 (O)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="4"/>
-        <path d="M12 2v2 M12 20v2 M2 12h2 M20 12h2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4"/>
-      </svg>
-    </button>
-    <button class="btn" id="stereoBtn" title="立体声分离 (T)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 12h4l2-6 4 12 2-6h6"/>
-      </svg>
-    </button>
-    <button class="btn" id="midiBtn" title="MIDI 输出 (I)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="6" width="18" height="12" rx="2"/>
-        <line x1="8" y1="10" x2="8" y2="14"/>
-        <line x1="12" y1="10" x2="12" y2="14"/>
-        <line x1="16" y1="10" x2="16" y2="14"/>
-      </svg>
-    </button>
-    <button class="btn mic" id="micBtn" title="麦克风 (M)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="9" y="2" width="6" height="12" rx="3"/>
-        <path d="M5 10v1a7 7 0 0 0 14 0v-1"/>
-        <line x1="12" y1="19" x2="12" y2="22"/>
-      </svg>
-    </button>
-    <button class="btn sys" id="sysBtn" title="系统音频 (S)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2" y="4" width="20" height="13" rx="2"/>
-        <line x1="8" y1="20" x2="16" y2="20"/>
-        <line x1="12" y1="17" x2="12" y2="20"/>
-      </svg>
-    </button>
-    <button class="btn" id="fxBtn" title="f(x) 函数 (F)">
-      <span class="fx-label">ƒ(x)</span>
-    </button>
-    <button class="btn" id="paramsBtn" title="参数调整 (P)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="4" y1="21" x2="4" y2="14"/>
-        <line x1="4" y1="10" x2="4" y2="3"/>
-        <line x1="12" y1="21" x2="12" y2="12"/>
-        <line x1="12" y1="8" x2="12" y2="3"/>
-        <line x1="20" y1="21" x2="20" y2="16"/>
-        <line x1="20" y1="12" x2="20" y2="3"/>
-        <line x1="1" y1="14" x2="7" y2="14"/>
-        <line x1="9" y1="8" x2="15" y2="8"/>
-        <line x1="17" y1="16" x2="23" y2="16"/>
-      </svg>
-    </button>
-    <button class="btn on" id="bgBtn" title="背景 (B)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M2 6.5A2.5 2.5 0 0 1 4.5 4h9A2.5 2.5 0 0 1 16 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 2 17.5z"/>
-        <path d="m22 8-6 4 6 4z"/>
-      </svg>
-    </button>
-    <button class="btn" id="shareBtn" title="复制分享链接 (Ctrl+Shift+C)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="18" cy="5" r="3"/>
-        <circle cx="6" cy="12" r="3"/>
-        <circle cx="18" cy="19" r="3"/>
-        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-      </svg>
-    </button>
-    <button class="btn" id="homeBtn" title="返回主页 (Esc)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-        <polyline points="9 22 9 12 15 12 15 22"/>
-      </svg>
-    </button>
-  </div>
-
-  <div class="drop" id="drop">
-    <div class="drop-card" id="dropCard">
-      <div class="drop-icon">
-        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18V5l12-2v13"/>
-          <circle cx="6" cy="18" r="3"/>
-          <circle cx="18" cy="16" r="3"/>
-        </svg>
+    <!-- 编辑器 -->
+    <main class="lw-editor">
+      <div class="lw-toolbar">
+        <div class="modes" id="modes">
+          <button class="mode-btn active" data-mode="bars">频谱柱</button>
+          <button class="mode-btn" data-mode="circle">环形波</button>
+          <button class="mode-btn" data-mode="wave">波形线</button>
+          <button class="mode-btn" data-mode="particles">粒子</button>
+        </div>
+        <div class="lw-toolbar-sp"></div>
+        <div class="hud" id="hud">
+          <div class="hud-badge" id="srcLive"><span class="hud-dot"></span><span id="srcLiveText">LIVE</span></div>
+          <div class="hud-badge bpm" id="bpmBadge">BPM <b id="bpmVal">—</b></div>
+          <div class="hud-badge pitch" id="pitchBadge">PITCH <b id="pitchVal">—</b></div>
+        </div>
+        <div class="themes" id="themes"></div>
       </div>
-      <h2>拖入视频或音频文件</h2>
-      <p>支持 MP4 · WebM · MOV · MP3 · WAV · M4A · FLAC 等</p>
-      <button class="pick-btn" id="pickBtn">选择文件</button>
-      <div class="extra-links">
-        <button class="extra-link" id="micLink">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="9" y="2" width="6" height="12" rx="3"/>
-            <path d="M5 10v1a7 7 0 0 0 14 0v-1"/>
-            <line x1="12" y1="19" x2="12" y2="22"/>
-          </svg>
-          麦克风
+
+      <div id="stage">
+        <video id="video" playsinline></video>
+        <canvas id="canvas"></canvas>
+        <div class="lw-stage-tag"><i></i><span id="stageMode">SPECTRUM</span> · CANVAS 01</div>
+        <div class="hint" id="hint">
+          <kbd>空格</kbd>播放 · <kbd>M</kbd>麦克风 · <kbd>S</kbd>系统音频 · <kbd>B</kbd>背景 · <kbd>F</kbd>函数 · <kbd>Esc</kbd>返回
+        </div>
+        <div class="drop" id="drop">
+          <div class="drop-card" id="dropCard">
+            <div class="drop-icon">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+              </svg>
+            </div>
+            <h2>打开音频或视频文件</h2>
+            <p>拖入文件开始分析 · 支持 MP4 · WebM · MOV · MP3 · WAV · M4A · FLAC</p>
+            <button class="pick-btn" id="pickBtn">选择文件</button>
+            <div class="extra-links">
+              <button class="extra-link" id="micLink">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                麦克风
+              </button>
+              <button class="extra-link" id="sysLink">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="17" x2="12" y2="20"/></svg>
+                系统音频
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lw-timeline">
+        <div class="lw-tl-row"><span class="lw-tl-label">波形</span><div class="progress-wrap" id="progressWrap"><canvas id="waveProgress"></canvas></div></div>
+        <div class="lw-ruler"><span>00:00</span><span>01:00</span><span>02:00</span><span>03:00</span><span>04:00</span><span>05:00</span></div>
+      </div>
+    </main>
+
+    <!-- 检查器 -->
+    <aside class="lw-pane inspector">
+      <div class="lw-tabs"><button class="lw-tab active" data-tab="inspector">检查器</button><button class="lw-tab" data-tab="analysis">分析</button></div>
+      <div class="lw-inspector-body" id="inspectorBody">
+        <div class="lw-group">
+          <div class="lw-group-title">谐波分解 / f(x)</div>
+          <div class="fx-panel" id="fxPanel">
+            <div class="fx-head"><span class="fx-pulse"></span><span class="fx-title">实时谐波分解</span><span class="fx-badge" id="fxBadge">REAL</span></div>
+            <canvas class="fx-graph" id="fxGraph"></canvas>
+            <div class="fx-formula" id="fxFormula">f(x) = 0</div>
+            <div class="fx-input-wrap">
+              <div class="fx-input-row">
+                <input class="fx-input" id="fxInput" type="text" placeholder="sin(x)+0.5*sin(3*x)" spellcheck="false" autocomplete="off">
+                <button class="fx-input-btn off" id="fxApplyBtn">应用</button>
+              </div>
+              <div class="fx-input-hint">回车应用 · 再点按钮切回音频驱动</div>
+            </div>
+          </div>
+        </div>
+        <div class="lw-group">
+          <div class="lw-group-title">参数 / PARAMETERS</div>
+          <div class="params-panel" id="paramsPanel">
+            <div class="pp-title">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0-2.83 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              参数调整
+            </div>
+            <div class="pp-section">可视化</div>
+            <div class="pp-row"><div class="pp-label"><span>柱状图数量</span><span class="pp-val" id="pvBars">72</span></div><input class="pp-range" id="prBars" type="range" min="16" max="192" step="4" value="72"></div>
+            <div class="pp-row"><div class="pp-label"><span>环形波数量</span><span class="pp-val" id="pvCircle">128</span></div><input class="pp-range" id="prCircle" type="range" min="32" max="256" step="8" value="128"></div>
+            <div class="pp-row"><div class="pp-label"><span>波形平滑度</span><span class="pp-val" id="pvWave">0.35</span></div><input class="pp-range" id="prWave" type="range" min="0.1" max="0.8" step="0.05" value="0.35"></div>
+            <div class="pp-row"><div class="pp-label"><span>粒子密度</span><span class="pp-val" id="pvPtc">9</span></div><input class="pp-range" id="prPtc" type="range" min="1" max="20" step="1" value="9"></div>
+            <div class="pp-section">特效</div>
+            <div class="pp-row"><div class="pp-label"><span>节拍灵敏度</span><span class="pp-val" id="pvBeat">1.38</span></div><input class="pp-range" id="prBeat" type="range" min="1.05" max="2.2" step="0.02" value="1.38"></div>
+            <div class="pp-row"><div class="pp-label"><span>泛光强度</span><span class="pp-val" id="pvBloom">0.36</span></div><input class="pp-range" id="prBloom" type="range" min="0" max="0.7" step="0.02" value="0.36"></div>
+            <div class="pp-row"><div class="pp-label"><span>泛光半径</span><span class="pp-val" id="pvBlur">9</span></div><input class="pp-range" id="prBlur" type="range" min="2" max="20" step="1" value="9"></div>
+            <button class="pp-reset" id="ppReset">恢复默认</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="lw-transport">
+    <div class="controls" id="controls">
+      <div class="lw-tgroup">
+        <button class="btn" id="openBtn" title="打开文件">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
         </button>
-        <button class="extra-link" id="sysLink">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="4" width="20" height="13" rx="2"/>
-            <line x1="8" y1="20" x2="16" y2="20"/>
-            <line x1="12" y1="17" x2="12" y2="20"/>
-          </svg>
-          系统音频
-        </button>
+        <button class="btn primary" id="playBtn" title="播放 / 暂停"></button>
       </div>
+      <div class="lw-tgroup center">
+        <span class="time" id="curTime">0:00</span>
+        <input type="range" id="seek" min="0" max="1000" value="0" step="1">
+        <span class="time" id="durTime">-0:00</span>
+      </div>
+      <div class="lw-tgroup">
+        <button class="btn" id="loopBtn" title="循环 (L)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+        <button class="btn on" id="beatBtn" title="节拍脉冲 (K)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-7 4 14 2-7h7"/></svg></button>
+        <button class="btn on" id="bloomBtn" title="泛光 (O)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2 M12 20v2 M2 12h2 M20 12h2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4"/></svg></button>
+        <button class="btn" id="stereoBtn" title="立体声分离 (T)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></button>
+        <input type="range" id="vol" min="0" max="1" step="0.01" value="1" title="音量">
+      </div>
+      <div class="lw-tgroup wextra">
+        <button class="btn mic" id="micBtn" title="麦克风 (M)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>
+        <button class="btn sys" id="sysBtn" title="系统音频 (S)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="17" x2="12" y2="20"/></svg></button>
+        <button class="btn" id="midiBtn" title="MIDI 输出 (I)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="16" y1="10" x2="16" y2="14"/></svg></button>
+        <button class="btn" id="fxBtn" title="f(x) 函数 (F)"><span class="fx-label">ƒ(x)</span></button>
+        <button class="btn" id="paramsBtn" title="参数调整 (P)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button>
+        <button class="btn on" id="bgBtn" title="背景 (B)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5A2.5 2.5 0 0 1 4.5 4h9A2.5 2.5 0 0 1 16 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 2 17.5z"/><path d="m22 8-6 4 6 4z"/></svg></button>
+        <button class="btn" id="shareBtn" title="复制分享链接 (Ctrl+Shift+C)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+        <button class="btn" id="homeBtn" title="返回主页 (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></button>
+      </div>
+      <span class="lw-tp-tag">TRANSPORT</span>
     </div>
-  </div>
+  </footer>
 </div>
 
 <input type="file" id="fileInput" accept="video/*,audio/*" hidden>
 
-<script>
-(function(){
-  'use strict';
+<script>(function(){
+'use strict';
 
-  const CONFIG = {
-    mainFft: 2048,
-    fxFft:   8192,
-    wave: { follow: 0.35, pointsDiv: 2.6, pointsMin: 140, pointsMax: 420 },
-    fft: {
-      maxPeaks: 6, peakThreshold: 0.008,
-      parabolaInterp: true, freqMin: 45, freqMax: 11000
-    },
-    bars:   { count: 72,  fmin: 40, fmax: 16000 },
-    circle: { count: 128, fmin: 40, fmax: 16000 },
-    beat: {
-      enabled: true, threshold: 1.38, minLevel: 0.14,
-      minGapMs: 130, historyLen: 42, decay: 0.87,
-      zoom: 0.038, flash: 0.045
-    },
-    bloom: { enabled: true, alpha: 0.36, blur: 9 },
-    particles: { maxHigh: 1100, maxLow: 380, bassRate: 9, midRate: 3 },
-    adaptiveQuality: true,
-    stereo: false,
-    midiEnabled: false,
-    midiChannel: 1,
-    midiNote: 60,
-    pitchEnabled: true,
-    customFormula: null,
-    customFormulaOn: false
+/* ============================================================
+   logic-web · 多轨音频工作台
+   数据：tracks[] = {id,name,buffer,color,gain,muted,solo,offset,clipIn,clipOut,peaks,src,gainNode}
+   ============================================================ */
+
+var TAU = Math.PI * 2;
+var THEMES = {
+  aurora:{name:'极光',c1:'#22d3ee',c2:'#a855f7',stops:['#22d3ee','#818cf8','#c084fc','#ec4899']},
+  fire:  {name:'烈焰',c1:'#ff7a18',c2:'#ffd60a',stops:['#ff2d55','#ff7a18','#ffb703','#ffe066']},
+  ocean: {name:'深海',c1:'#38bdf8',c2:'#4f46e5',stops:['#67e8f9','#38bdf8','#3b82f6','#6366f1']},
+  neon:  {name:'霓虹',c1:'#22c55e',c2:'#06b6d4',stops:['#a3e635','#22c55e','#14b8a6','#06b6d4']},
+  sunset:{name:'日落',c1:'#fb923c',c2:'#e11d48',stops:['#fbbf24','#fb923c','#f43f5e','#a855f7']},
+  mono:  {name:'月白',c1:'#e2e8f0',c2:'#94a3b8',stops:['#ffffff','#e2e8f0','#cbd5e1','#94a3b8']}
+};
+function hexToRgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c;}).join('');var n=parseInt(h,16);return [(n>>16)&255,(n>>8)&255,n&255];}
+function hexToRgba(h,a){var c=hexToRgb(h);return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')';}
+Object.keys(THEMES).forEach(function(k){THEMES[k].rgbStops=THEMES[k].stops.map(hexToRgb);});
+function sampleRgb(t,v){var s=t.rgbStops,n=s.length-1;var f=v<0?0:(v>1?1:v);f*=n;var i=Math.floor(f);if(i>=n)i=n-1;var p=f-i,a=s[i],b=s[i+1];return [a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p,a[2]+(b[2]-a[2])*p];}
+function rgbStr(c,a){return 'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+a+')';}
+var theme=THEMES.aurora, themeKey='aurora';
+
+var PALETTE=['#22d3ee','#a855f7','#ff9f0a','#4ade80','#f472b6','#facc15','#60a5fa','#fb7185','#34d399','#c084fc'];
+var $=function(id){return document.getElementById(id);};
+var els={
+  stage:$('stage'),canvas:$('canvas'),waveProg:$('waveProgress'),
+  trackList:$('trackList'),trackCount:$('trackCount'),
+  playBtn:$('playBtn'),curTime:$('curTime'),durTime:$('durTime'),seek:$('seek'),vol:$('vol'),
+  loopBtn:$('loopBtn'),beatBtn:$('beatBtn'),bloomBtn:$('bloomBtn'),stereoBtn:$('stereoBtn'),
+  micBtn:$('micBtn'),sysBtn:$('sysBtn'),midiBtn:$('midiBtn'),fxBtn:$('fxBtn'),paramsBtn:$('paramsBtn'),bgBtn:$('bgBtn'),
+  shareBtn:$('shareBtn'),homeBtn:$('homeBtn'),openBtn:$('openBtn'),pickBtn:$('pickBtn'),
+  fileInput:$('fileInput'),drop:$('drop'),dropCard:$('dropCard'),
+  hint:$('hint'),progressWrap:$('progressWrap'),
+  fxPanel:$('fxPanel'),fxGraph:$('fxGraph'),fxFormula:$('fxFormula'),fxInput:$('fxInput'),fxApplyBtn:$('fxApplyBtn'),fxBadge:$('fxBadge'),
+  paramsPanel:$('paramsPanel'),ppReset:$('ppReset'),
+  bpmBadge:$('bpmBadge'),bpmVal:$('bpmVal'),pitchBadge:$('pitchBadge'),pitchVal:$('pitchVal'),srcLive:$('srcLive'),srcLiveText:$('srcLiveText'),
+  themes:$('themes'),stageMode:$('stageMode'),trackTotal:$('trackTotal'),mixStatus:$('mixStatus'),
+  exportBtn:$('exportBtn'),addTrackBtn:$('addTrackBtn'),clearBtn:$('clearBtn')
+};
+
+var S={
+  tracks:[], playing:false, playhead:0, duration:0, masterVol:0.9,
+  loop:false, beat:true, bloom:true, stereo:false, videoOn:true,
+  mode:'bars', fxOn:false, formula:null, midi:null, micStream:null,
+  drag:null, seq:0
+};
+var ctxA=null, busGain=null, analyser=null, fxAnalyser=null, videoEl=null;
+var freqData=null, timeData=null, fxTimeData=null;
+var W=0,H=0,DPR=1, CV=null, CX=null;
+var bloomCv=null, bloomCtx=null;
+var rafId=null, lastFrame=0, lastPlayClock=0;
+var bpm=0, beatTimes=[], beatPulse=0, bass=0, mid=0, pitch=0;
+var particles=[];
+var cfg={bars:72,circle:128,wave:0.35,particles:9,beatSens:1.38,bloomAlpha:0.36,bloomBlur:9};
+
+/* ---------- toast ---------- */
+function toast(msg,ok){
+  var t=document.createElement('div');t.className='toast'+(ok?' info':'');t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(function(){t.style.transition='opacity .4s';t.style.opacity='0';setTimeout(function(){t.remove();},400);},3000);
+}
+function fmt(t){t=Math.max(0,t||0);var m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0');}
+
+/* ---------- 音频上下文 ---------- */
+function ensureCtx(){
+  if(ctxA) return ctxA;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){toast('当前浏览器不支持 Web Audio');return null;}
+  ctxA=new AC();
+  busGain=ctxA.createGain(); busGain.gain.value=S.masterVol;
+  analyser=ctxA.createAnalyser(); analyser.fftSize=2048; analyser.smoothingTimeConstant=0.78;
+  fxAnalyser=ctxA.createAnalyser(); fxAnalyser.fftSize=8192; fxAnalyser.smoothingTimeConstant=0.5;
+  var splitter=ctxA.createChannelSplitter(2);
+  busGain.connect(analyser); analyser.connect(fxAnalyser);
+  analyser.connect(ctxA.destination);
+  freqData=new Uint8Array(analyser.frequencyBinCount);
+  timeData=new Uint8Array(analyser.fftSize);
+  fxTimeData=new Uint8Array(fxAnalyser.fftSize);
+  return ctxA;
+}
+function resumeCtx(){if(ctxA&&ctxA.state==='suspended')ctxA.resume();}
+
+/* ---------- 文件加载 ---------- */
+function decodeFile(file){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    fr.onload=function(){ensureCtx();ctxA.decodeAudioData(fr.result,res,rej);};
+    fr.onerror=rej; fr.readAsArrayBuffer(file);
+  });
+}
+function computePeaks(buffer,n){
+  var ch=buffer.getChannelData(0), len=ch.length, step=Math.max(1,Math.floor(len/n)), out=new Float32Array(n);
+  for(var i=0;i<n;i++){
+    var s=i*step,e=Math.min(len,s+step),mx=0;
+    for(var j=s;j<e;j++){var v=Math.abs(ch[j]);if(v>mx)mx=v;}
+    out[i]=mx;
+  }
+  return out;
+}
+function addBuffer(buffer,name,isVideo,file){
+  var tr={
+    id:'t'+(++S.seq), name:name, buffer:buffer,
+    color:PALETTE[S.tracks.length%PALETTE.length],
+    gain:1, muted:false, solo:false, offset:0,
+    clipIn:0, clipOut:buffer.duration,
+    peaks:null, src:null, gainNode:null, isVideo:isVideo, file:file
   };
-
-  const THEMES = {
-    aurora: { name:'极光', c1:'#22d3ee', c2:'#a855f7',
-      stops:['#22d3ee','#818cf8','#c084fc','#ec4899'] },
-    fire:   { name:'烈焰', c1:'#ff7a18', c2:'#ffd60a',
-      stops:['#ff2d55','#ff7a18','#ffb703','#ffe066'] },
-    ocean:  { name:'深海', c1:'#38bdf8', c2:'#4f46e5',
-      stops:['#67e8f9','#38bdf8','#3b82f6','#6366f1'] },
-    neon:   { name:'霓虹', c1:'#22c55e', c2:'#06b6d4',
-      stops:['#a3e635','#22c55e','#14b8a6','#06b6d4'] },
-    sunset: { name:'日落', c1:'#fb923c', c2:'#e11d48',
-      stops:['#fbbf24','#fb923c','#f43f5e','#a855f7'] },
-    mono:   { name:'月白', c1:'#e2e8f0', c2:'#94a3b8',
-      stops:['#ffffff','#e2e8f0','#cbd5e1','#94a3b8'] }
-  };
-  function hexToRgb(h){
-    h = h.replace('#','');
-    if (h.length === 3) h = h.split('').map(c=>c+c).join('');
-    const n = parseInt(h,16);
-    return [(n>>16)&255,(n>>8)&255,n&255];
+  tr.peaks=computePeaks(buffer,1200);
+  S.tracks.push(tr);
+  rebuildDuration();
+  renderTracks();
+  updateMixStatus();
+  return tr;
+}
+async function handleFiles(files){
+  files=Array.prototype.slice.call(files||[]);
+  if(!files.length) return;
+  var audio=files.filter(function(f){return /^audio\//.test(f.type)||/\.(mp3|wav|m4a|flac|ogg|aac)$/i.test(f.name);});
+  var vids=files.filter(function(f){return /^video\//.test(f.type)||/\.(mp4|webm|mov|m4v)$/i.test(f.name);});
+  var all=audio.concat(vids);
+  if(!all.length){toast('未识别的音频/视频文件');return;}
+  toast('正在解码 '+all.length+' 个文件…',true);
+  var ok=0;
+  for(var i=0;i<all.length;i++){
+    try{
+      var buf=await decodeFile(all[i]);
+      addBuffer(buf,all[i].name.replace(/\.[^.]+$/,''),vids.indexOf(all[i])>=0,all[i]);
+      ok++;
+    }catch(e){console.warn('decode failed',all[i].name,e);}
   }
-  function hexToRgba(h,a){
-    const c = hexToRgb(h);
-    return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')';
+  els.drop.classList.add('hidden');
+  if(S.tracks.length){
+    els.progressWrap.classList.add('show');
+    els.controls.classList.add('show');
+    drawProgress();
   }
-  Object.keys(THEMES).forEach(k=>{ THEMES[k].rgbStops = THEMES[k].stops.map(hexToRgb); });
-  function sampleRgb(theme, t){
-    const s = theme.rgbStops, n = s.length - 1;
-    let ft = t < 0 ? 0 : (t > 1 ? 1 : t);
-    ft *= n;
-    let i = Math.floor(ft);
-    if (i >= n) i = n - 1;
-    const f = ft - i, a = s[i], b = s[i+1];
-    return [ a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f ];
-  }
-  function rgbStr(c,a){ return 'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+a+')'; }
-  let currentTheme = THEMES.aurora;
+  toast('已载入 '+ok+' 条轨道',true);
+  LogicWeb.emit('tracks:change',{count:S.tracks.length});
+}
 
-  const TAU = Math.PI * 2;
-  const MAIN_FFT = CONFIG.mainFft;
-  const FX_FFT = CONFIG.fxFft;
+/* ---------- 时长 ---------- */
+function rebuildDuration(){
+  var d=0;
+  S.tracks.forEach(function(t){d=Math.max(d,t.offset+(t.clipOut-t.clipIn));});
+  S.duration=d;
+  if(S.playhead>d)S.playhead=d;
+  els.durTime.textContent='-'+fmt(d);
+  els.seek.value=d>0?Math.round(S.playhead/d*1000):0;
+  paintSeek();
+}
+function anySolo(){return S.tracks.some(function(t){return t.solo;});}
+function audible(t){var s=anySolo();return !t.muted&&(!s||t.solo);}
 
-  const stage    = document.getElementById('stage');
-  const video    = document.getElementById('video');
-  const canvas   = document.getElementById('canvas');
-  const ctx      = canvas.getContext('2d', { alpha: true });
-  const dropEl   = document.getElementById('drop');
-  const dropCard = document.getElementById('dropCard');
-  const fileInput= document.getElementById('fileInput');
-  const controls = document.getElementById('controls');
-  const playBtn  = document.getElementById('playBtn');
-  const openBtn  = document.getElementById('openBtn');
-  const seekEl   = document.getElementById('seek');
-  const volEl    = document.getElementById('vol');
-  const curEl    = document.getElementById('curTime');
-  const durEl    = document.getElementById('durTime');
-  const themesEl = document.getElementById('themes');
-  const bgBtn    = document.getElementById('bgBtn');
-  const fxBtn    = document.getElementById('fxBtn');
-  const loopBtn  = document.getElementById('loopBtn');
-  const homeBtn  = document.getElementById('homeBtn');
-  const beatBtn  = document.getElementById('beatBtn');
-  const bloomBtn = document.getElementById('bloomBtn');
-  const micBtn   = document.getElementById('micBtn');
-  const sysBtn   = document.getElementById('sysBtn');
-  const stereoBtn= document.getElementById('stereoBtn');
-  const midiBtn  = document.getElementById('midiBtn');
-  const paramsBtn= document.getElementById('paramsBtn');
-  const shareBtn = document.getElementById('shareBtn');
-  const micLink  = document.getElementById('micLink');
-  const sysLink  = document.getElementById('sysLink');
-  const srcLiveEl= document.getElementById('srcLive');
-  const srcLiveText = document.getElementById('srcLiveText');
-  const bpmBadge = document.getElementById('bpmBadge');
-  const bpmVal   = document.getElementById('bpmVal');
-  const pitchBadge = document.getElementById('pitchBadge');
-  const pitchVal = document.getElementById('pitchVal');
-  const fxPanel  = document.getElementById('fxPanel');
-  const fxFormula= document.getElementById('fxFormula');
-  const fxGraph  = document.getElementById('fxGraph');
-  const fxCtx    = fxGraph.getContext('2d');
-  const fxBadge  = document.getElementById('fxBadge');
-  const fxInput  = document.getElementById('fxInput');
-  const fxApplyBtn = document.getElementById('fxApplyBtn');
-  const hintEl   = document.getElementById('hint');
-  const paramsPanel = document.getElementById('paramsPanel');
-  const progressWrap = document.getElementById('progressWrap');
-  const waveProgress = document.getElementById('waveProgress');
-  const wpCtx = waveProgress.getContext('2d');
-
-  const ICON_PLAY  = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.3-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14z"/></svg>';
-  const ICON_PAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.2" height="16" rx="1.3"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.3"/></svg>';
-
-  let audioCtx = null;
-  let srcNode  = null;
-  let splitter = null;
-  let micSource = null, micStream = null;
-  let sysSource = null, sysStream = null;
-
-  let currentSource = 'video';
-
-  let videoMainA = null, videoFxA = null;
-  let videoMainAL = null, videoMainAR = null;
-  let micMainA   = null, micFxA   = null;
-  let micMainAL  = null, micMainAR = null;
-  let sysMainA   = null, sysFxA   = null;
-  let sysMainAL  = null, sysMainAR = null;
-
-  let mainAnalyser = null;
-  let mainAL = null, mainAR = null;
-  let fxAnalyser   = null;
-
-  let mainTimeData = new Uint8Array(MAIN_FFT);
-  let mainFreqData = new Uint8Array(MAIN_FFT / 2);
-  let leftTimeData = new Uint8Array(MAIN_FFT);
-  let rightTimeData = new Uint8Array(MAIN_FFT);
-  const frozenMainTime = new Uint8Array(MAIN_FFT);
-  const frozenMainFreq = new Uint8Array(MAIN_FFT / 2);
-  const frozenLeftTime = new Uint8Array(MAIN_FFT);
-  const frozenRightTime = new Uint8Array(MAIN_FFT);
-
-  let fxTimeData = new Uint8Array(FX_FFT);
-  const fxWin = new Float32Array(FX_FFT);
-  for (let i = 0; i < FX_FFT; i++){
-    fxWin[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / (FX_FFT - 1)));
-  }
-  let fxMag = new Float32Array(FX_FFT / 2);
-  let fxPhase = new Float32Array(FX_FFT / 2);
-  let fxUnwrappedPhase = new Float32Array(FX_FFT / 2);
-  let fxPrevPhase = new Float32Array(FX_FFT / 2);
-
-  let mode = 'bars';
-  let W = 0, H = 0, DPR = 1;
-  let hasMedia = false, seeking = false, lastURL = null;
-  let videoOn = true, fxOn = false, loopOn = false;
-  let beatOn = CONFIG.beat.enabled;
-  let bloomOn = CONFIG.bloom.enabled;
-  let stereoOn = CONFIG.stereo;
-
-  /* ★ 关键修复：barVals / circleVals 改成 let，长度可以动态改 */
-  let barVals    = new Float32Array(CONFIG.bars.count);
-  let circleVals = new Float32Array(CONFIG.circle.count);
-  const particles  = [];
-
-  let waveAnchor = -1;
-  let wavePts    = null;
-  let fxTick = 0;
-  let modeFlash = 0;
-
-  let beatPulse = 0;
-  let lastBeatMs = 0;
-  const bassHist = new Float32Array(CONFIG.beat.historyLen);
-  let bassHistIdx = 0;
-  let bassHistCount = 0;
-  let bassHistSum = 0;
-
-  const beatTimes = [];
-  let bpm = 0;
-
-  let pitchHz = 0;
-  let pitchTick = 0;
-
-  let frameAvg = 16.7, lastFrameT = 0;
-
-  const bloomCanvas = document.createElement('canvas');
-  const bloomCtx = bloomCanvas.getContext('2d');
-
-  let progressPeaks = null;
-  let progressLoaded = false;
-
-  /* 主线程 FFT（直接跑，不用 Worker） */
-  function fftInPlace(re, im){
-    const n = re.length;
-    for (let i = 1, j = 0; i < n; i++){
-      let bit = n >> 1;
-      for (; j & bit; bit >>= 1) j ^= bit;
-      j ^= bit;
-      if (i < j){
-        let t = re[i]; re[i] = re[j]; re[j] = t;
-        t = im[i]; im[i] = im[j]; im[j] = t;
-      }
-    }
-    for (let len = 2; len <= n; len <<= 1){
-      const half = len >> 1;
-      const ang = -2 * Math.PI / len;
-      const wR = Math.cos(ang), wI = Math.sin(ang);
-      for (let i = 0; i < n; i += len){
-        let cR = 1, cI = 0;
-        for (let j = 0; j < half; j++){
-          const uR = re[i+j], uI = im[i+j];
-          const xR = re[i+j+half], xI = im[i+j+half];
-          const vR = xR * cR - xI * cI;
-          const vI = xR * cI + xI * cR;
-          re[i+j]      = uR + vR;
-          im[i+j]      = uI + vI;
-          re[i+j+half] = uR - vR;
-          im[i+j+half] = uI - vI;
-          const nR = cR * wR - cI * wI;
-          const nI = cR * wI + cI * wR;
-          cR = nR; cI = nI;
-        }
-      }
-    }
-  }
-
-  const fxRe = new Float32Array(FX_FFT);
-  const fxIm = new Float32Array(FX_FFT);
-  function computeFxFFT(){
-    const n = FX_FFT;
-    for (let i = 0; i < n; i++){
-      fxRe[i] = (fxTimeData[i] - 128) / 128 * fxWin[i];
-      fxIm[i] = 0;
-    }
-    fftInPlace(fxRe, fxIm);
-    const half = n >> 1;
-    const scale = 4 / n;
-    for (let k = 0; k < half; k++){
-      const r = fxRe[k], im2 = fxIm[k];
-      fxMag[k] = Math.sqrt(r*r + im2*im2) * scale;
-      const p = Math.atan2(im2, r);
-      let d = p - fxPrevPhase[k];
-      if (d > Math.PI) d -= Math.PI * 2;
-      else if (d < -Math.PI) d += Math.PI * 2;
-      fxUnwrappedPhase[k] += d;
-      fxPrevPhase[k] = p;
-      fxPhase[k] = p;
-    }
-  }
-
-  /* ================= 主题 ================= */
-  function applyTheme(key){
-    const t = THEMES[key];
-    if (!t) return;
-    currentTheme = t;
-    const root = document.documentElement.style;
-    root.setProperty('--c1', t.c1);
-    root.setProperty('--c2', t.c2);
-    root.setProperty('--c1-glow', hexToRgba(t.c1, .45));
-    root.setProperty('--c2-glow', hexToRgba(t.c2, .40));
-    paintSeek(seekEl.value / 1000);
-    paintVol(parseFloat(volEl.value));
-    themesEl.querySelectorAll('.theme-dot').forEach(d => {
-      d.classList.toggle('active', d.dataset.theme === key);
-    });
-    try { localStorage.setItem('av_theme', key); } catch(e){}
-  }
-  function buildThemePicker(){
-    Object.keys(THEMES).forEach(key => {
-      const t = THEMES[key];
-      const btn = document.createElement('button');
-      btn.className = 'theme-dot' + (key === 'aurora' ? ' active' : '');
-      btn.dataset.theme = key;
-      btn.title = t.name;
-      btn.style.background =
-        'linear-gradient(135deg,' + t.stops[0] + ',' +
-        t.stops[1] + ' 35%,' + t.stops[2] + ' 70%,' + t.stops[3] + ')';
-      btn.addEventListener('click', () => applyTheme(key));
-      themesEl.appendChild(btn);
-    });
-  }
-
-  /* ================= 开关 ================= */
-  const BG_ON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5A2.5 2.5 0 0 1 4.5 4h9A2.5 2.5 0 0 1 16 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 2 17.5z"/><path d="m22 8-6 4 6 4z"/></svg>';
-  const BG_OFF= '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5A2.5 2.5 0 0 1 4.5 4h9A2.5 2.5 0 0 1 16 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 2 17.5z"/><path d="m22 8-6 4 6 4z"/><path d="M3 3l18 18" stroke-width="2.2"/></svg>';
-
-  bgBtn.addEventListener('click', () => {
-    videoOn = !videoOn;
-    video.classList.toggle('hidden-bg', !videoOn);
-    bgBtn.classList.toggle('on', videoOn);
-    bgBtn.innerHTML = videoOn ? BG_ON : BG_OFF;
-    try { localStorage.setItem('av_bg', videoOn ? '1' : '0'); } catch(e){}
+/* ---------- 播放控制 ---------- */
+function pauseSources(){
+  S.tracks.forEach(function(t){
+    if(t.src){try{t.src.stop();}catch(e){} t.src.disconnect(); t.src=null;}
   });
-  fxBtn.addEventListener('click', () => {
-    fxOn = !fxOn;
-    fxBtn.classList.toggle('on', fxOn);
-    fxPanel.classList.toggle('show', fxOn);
-    try { localStorage.setItem('av_fx', fxOn ? '1' : '0'); } catch(e){}
+}
+function startSources(from){
+  resumeCtx();
+  var t0=ctxA.currentTime+0.03;
+  S.tracks.forEach(function(t){
+    var local=from-t.offset;
+    var clipLen=t.clipOut-t.clipIn;
+    if(local<0){
+      // 轨道尚未开始：延迟启动
+      var delay=-local;
+      local=0;
+      if(delay>clipLen) return;
+    }
+    if(local>=clipLen) return;
+    var src=ctxA.createBufferSource();
+    src.buffer=t.buffer;
+    var g=ctxA.createGain();
+    g.gain.value=audible(t)?t.gain:0;
+    src.connect(g); g.connect(busGain);
+    try{src.start(t0+delay,t.clipIn+local,clipLen-local);}catch(e){}
+    t.src=src; t.gainNode=g;
   });
-  loopBtn.addEventListener('click', () => {
-    loopOn = !loopOn;
-    loopBtn.classList.toggle('on', loopOn);
-    video.loop = loopOn;
+  lastPlayClock=ctxA.currentTime;
+}
+function play(){
+  if(!S.tracks.length){toast('请先载入音频文件');return;}
+  ensureCtx();resumeCtx();
+  if(S.playhead>=S.duration-0.01)S.playhead=0;
+  S.playing=true;
+  els.playBtn.innerHTML=ICON_PAUSE;
+  startSources(S.playhead);
+  LogicWeb.emit('transport',{state:'play',position:S.playhead});
+}
+function pause(){
+  S.playing=false;
+  els.playBtn.innerHTML=ICON_PLAY;
+  pauseSources();
+  LogicWeb.emit('transport',{state:'pause',position:S.playhead});
+}
+function seekTo(t){
+  t=Math.max(0,Math.min(S.duration,t));
+  S.playhead=t;
+  if(S.playing){pauseSources();startSources(t);}
+  paintSeek();drawProgress();
+}
+var ICON_PLAY='<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>';
+var ICON_PAUSE='<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
+
+/* ---------- 轨道渲染 ---------- */
+function renderTracks(){
+  var list=els.trackList; list.innerHTML='';
+  S.tracks.forEach(function(t,idx){
+    var el=document.createElement('div');
+    el.className='track';el.dataset.track=t.id;
+    el.style.setProperty('--tc',t.color);
+    var dur=t.buffer.duration;
+    el.innerHTML=
+      '<div class="track-stripe"></div>'+
+      '<div class="track-in">'+
+        '<div class="track-top">'+
+          '<span class="track-num">'+(idx+1)+'</span>'+
+          '<span class="track-name" title="'+escapeHtml(t.name)+'">'+escapeHtml(t.name)+'</span>'+
+          '<span class="track-dur">'+fmt(dur)+'</span>'+
+          '<button class="track-x" data-act="remove" title="移除轨道">×</button>'+
+        '</div>'+
+        '<div class="track-controls">'+
+          '<button class="tbtn '+ (t.muted?'on muted':'') +'" data-act="mute" title="静音">M</button>'+
+          '<button class="tbtn '+ (t.solo?'on solo':'') +'" data-act="solo" title="独奏">S</button>'+
+          '<button class="tbtn rec" data-act="solo-rec" title="轨道信息" style="display:none">●</button>'+
+          '<input class="trk-vol" type="range" min="0" max="1.5" step="0.01" value="'+t.gain+'" data-act="gain" title="音量">'+
+          '<span class="trk-gain">'+Math.round(t.gain*100)+'</span>'+
+        '</div>'+
+        '<div class="clip" data-act="clip">'+
+          '<canvas class="clip-cv" data-role="wave"></canvas>'+
+          '<div class="clip-in" data-act="in" title="拖动设置入点"></div>'+
+          '<div class="clip-out" data-act="out" title="拖动设置出点"></div>'+
+          '<div class="clip-play"></div>'+
+        '</div>'+
+        '<div class="track-foot">'+
+          '<span>IN <b class="v-in">'+t.clipIn.toFixed(2)+'s</b></span>'+
+          '<span>OUT <b class="v-out">'+t.clipOut.toFixed(2)+'s</b></span>'+
+          '<span>OFFSET <b class="v-off">'+t.offset.toFixed(2)+'s</b></span>'+
+          '<span class="clip-hint">拖动片段可移动 · 拖边缘裁剪</span>'+
+        '</div>'+
+      '</div>';
+    list.appendChild(el);
+    drawClip(el,t);
   });
-  beatBtn.addEventListener('click', () => {
-    beatOn = !beatOn;
-    beatBtn.classList.toggle('on', beatOn);
-    CONFIG.beat.enabled = beatOn;
-    if (!beatOn) { beatPulse = 0; beatTimes.length = 0; bpm = 0; bpmVal.textContent = '—'; bpmBadge.classList.remove('show'); }
-    try { localStorage.setItem('av_beat', beatOn ? '1' : '0'); } catch(e){}
+  els.trackCount.textContent=String(S.tracks.length);
+  if(els.trackTotal)els.trackTotal.textContent=S.tracks.length+' 轨';
+  updatePlayheadOnClips();
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function drawClip(el,t){
+  var cv=el.querySelector('[data-role="wave"]');if(!cv)return;
+  var box=cv.parentElement.getBoundingClientRect();
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=Math.max(1,Math.round(box.width*dpr));cv.height=Math.max(1,Math.round(box.height*dpr));
+  cv.style.width=box.width+'px';cv.style.height=box.height+'px';
+  var c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+  var w=box.width,h=box.height,mid=h/2;
+  c.clearRect(0,0,w,h);
+  c.fillStyle='rgba(255,255,255,.025)';c.fillRect(0,0,w,h);
+  c.strokeStyle='rgba(255,255,255,.07)';c.lineWidth=1;
+  for(var x=0;x<w;x+=Math.max(40,w/10)){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}
+  var p=t.peaks,n=p.length;
+  c.strokeStyle=t.color;c.globalAlpha=.9;c.lineWidth=1;
+  c.beginPath();
+  for(var i=0;i<n;i++){
+    var px=i/(n-1)*w, a=p[i]*mid*0.92;
+    c.moveTo(px,mid-a);c.lineTo(px,mid+a);
+  }
+  c.stroke();c.globalAlpha=1;
+  // 裁剪区间遮罩
+  var d=t.buffer.duration||1;
+  var x1=t.clipIn/d*w,x2=t.clipOut/d*w;
+  c.fillStyle='rgba(10,11,15,.68)';
+  if(x1>0)c.fillRect(0,0,x1,h);
+  if(x2<w)c.fillRect(x2,0,w-x2,h);
+  c.strokeStyle=t.color;c.lineWidth=1.5;
+  c.beginPath();c.moveTo(x1,0);c.lineTo(x1,h);c.moveTo(x2,0);c.lineTo(x2,h);c.stroke();
+  // 拖拽把手
+  var inH=el.querySelector('[data-act="in"]'), outH=el.querySelector('[data-act="out"]');
+  if(inH)inH.style.left=x1+'px';
+  if(outH)outH.style.left=x2+'px';
+}
+function updateClipFoot(el,t){
+  var a=el.querySelector('.v-in'),b=el.querySelector('.v-out'),c=el.querySelector('.v-off');
+  if(a)a.textContent=t.clipIn.toFixed(2)+'s';
+  if(b)b.textContent=t.clipOut.toFixed(2)+'s';
+  if(c)c.textContent=t.offset.toFixed(2)+'s';
+}
+function updateMixStatus(){
+  if(!els.mixStatus)return;
+  var m=audible(S.tracks.filter(function(t){return t.src;}).length);
+  els.mixStatus.textContent=S.playing?'PLAYING · '+fmt(S.playhead):'STOPPED';
+}
+function updatePlayheadOnClips(){
+  document.querySelectorAll('.track').forEach(function(el){
+    var t=findTrack(el.dataset.track);if(!t)return;
+    var bar=el.querySelector('.clip-play');if(!bar)return;
+    var d=S.duration||1;
+    bar.style.left=Math.min(100,S.playhead/d*100)+'%';
   });
-  bloomBtn.addEventListener('click', () => {
-    bloomOn = !bloomOn;
-    bloomBtn.classList.toggle('on', bloomOn);
-    CONFIG.bloom.enabled = bloomOn;
-    try { localStorage.setItem('av_bloom', bloomOn ? '1' : '0'); } catch(e){}
-  });
-  stereoBtn.addEventListener('click', () => {
-    stereoOn = !stereoOn;
-    CONFIG.stereo = stereoOn;
-    stereoBtn.classList.toggle('on', stereoOn);
-    try { localStorage.setItem('av_stereo', stereoOn ? '1' : '0'); } catch(e){}
-    showToast(stereoOn ? '立体声分离：开' : '立体声分离：关', true);
-  });
+}
+function findTrack(id){for(var i=0;i<S.tracks.length;i++)if(S.tracks[i].id===id)return S.tracks[i];return null;}
 
-  /* MIDI */
-  let midiAccess = null, midiOutput = null;
-  async function enableMidi(){
-    if (!navigator.requestMIDIAccess){ showToast('当前浏览器不支持 Web MIDI'); return; }
-    try {
-      midiAccess = await navigator.requestMIDIAccess();
-      const outputs = Array.from(midiAccess.outputs.values());
-      if (outputs.length === 0){ showToast('未检测到 MIDI 输出设备'); return; }
-      midiOutput = outputs[0];
-      CONFIG.midiEnabled = true;
-      midiBtn.classList.add('on');
-      showToast('MIDI 输出已连接：' + midiOutput.name, true);
-    } catch(err){ showToast('MIDI 访问被拒绝'); }
+/* ---------- 轨道交互 ---------- */
+els.trackList.addEventListener('click',function(e){
+  var el=e.target.closest('.track');if(!el)return;
+  var t=findTrack(el.dataset.track);if(!t)return;
+  var act=e.target.dataset.act;
+  if(act==='remove'){
+    if(t.src){try{t.src.stop();}catch(err){}try{t.src.disconnect();}catch(err){}}
+    S.tracks=S.tracks.filter(function(x){return x!==t;});
+    rebuildDuration();renderTracks();drawProgress();updateMixStatus();
+    LogicWeb.emit('tracks:change',{count:S.tracks.length});
+    if(!S.tracks.length){els.controls.classList.remove('show');els.progressWrap.classList.remove('show');els.drop.classList.remove('hidden');}
+    toast('已移除轨道：'+t.name,true);
+    return;
   }
-  midiBtn.addEventListener('click', () => {
-    if (CONFIG.midiEnabled){ CONFIG.midiEnabled = false; midiBtn.classList.remove('on'); }
-    else enableMidi();
-  });
-  function sendMidiNote(velocity){
-    if (!midiOutput || !CONFIG.midiEnabled) return;
-    const ch = CONFIG.midiChannel - 1;
-    const note = CONFIG.midiNote;
-    try {
-      midiOutput.send([0x90 | ch, note, velocity]);
-      setTimeout(() => { try { midiOutput.send([0x80 | ch, note, 0]); } catch(e){} }, 80);
-    } catch(e){}
+  if(act==='mute'){t.muted=!t.muted;if(t.gainNode)t.gainNode.gain.value=audible(t)?t.gain:0;renderTracks();return;}
+  if(act==='solo'){
+    t.solo=!t.solo;
+    S.tracks.forEach(function(x){if(x.gainNode)x.gainNode.gain.value=audible(x)?x.gain:0;});
+    renderTracks();return;
   }
-
-  /* ================= 参数面板 ================= */
-  paramsBtn.addEventListener('click', () => {
-    paramsPanel.classList.toggle('show');
-  });
-
-  /* ★ 关键修复：动态重建数组 */
-  function rebuildArrays(){
-    // 重建 barVals
-    const newBars = new Float32Array(CONFIG.bars.count);
-    const cb = Math.min(barVals.length, newBars.length);
-    for (let i = 0; i < cb; i++) newBars[i] = barVals[i];
-    barVals = newBars;
-    // 重建 circleVals
-    const newCircles = new Float32Array(CONFIG.circle.count);
-    const cc = Math.min(circleVals.length, newCircles.length);
-    for (let i = 0; i < cc; i++) newCircles[i] = circleVals[i];
-    circleVals = newCircles;
-  }
-
-  function setParam(path, value){
-    const parts = path.split('.');
-    let obj = CONFIG;
-    for (let i = 0; i < parts.length - 1; i++) obj = obj[parts[i]];
-    obj[parts[parts.length - 1]] = value;
-    if (path === 'bars.count' || path === 'circle.count'){
-      rebuildArrays();
-    }
-    try { localStorage.setItem('av_cfg_' + path, String(value)); } catch(e){}
-  }
-
-  function bindSlider(sliderId, valId, cfgPath, fixed){
-    const slider = document.getElementById(sliderId);
-    const valEl = document.getElementById(valId);
-    if (!slider || !valEl) return;
-    slider.addEventListener('input', () => {
-      const v = parseFloat(slider.value);
-      valEl.textContent = fixed ? v.toFixed(fixed) : v;
-      setParam(cfgPath, v);
-    });
-  }
-  bindSlider('prBars',   'pvBars',   'bars.count');
-  bindSlider('prCircle', 'pvCircle', 'circle.count');
-  bindSlider('prWave',   'pvWave',   'wave.follow', 2);
-  bindSlider('prPtc',    'pvPtc',    'particles.bassRate');
-  bindSlider('prBeat',   'pvBeat',   'beat.threshold', 2);
-  bindSlider('prBloom',  'pvBloom',  'bloom.alpha', 2);
-  bindSlider('prBlur',   'pvBlur',   'bloom.blur');
-
-  document.getElementById('ppReset').addEventListener('click', () => {
-    try {
-      ['bars.count','circle.count','wave.follow','particles.bassRate',
-       'beat.threshold','bloom.alpha','bloom.blur'].forEach(k => {
-        localStorage.removeItem('av_cfg_' + k);
-      });
-    } catch(e){}
-    location.reload();
-  });
-
-  /* ================= 麦克风 / 系统音频 ================= */
-  async function enableMic(){
-    if (currentSource === 'mic') return;
-    try {
-      initAudio(); resumeAudio();
-      if (!micStream ||
-          micStream.getAudioTracks().length === 0 ||
-          micStream.getAudioTracks()[0].readyState === 'ended'){
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-          throw new Error('当前浏览器不支持麦克风输入');
-        }
-        micStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-        });
-        const track = micStream.getAudioTracks()[0];
-        if (track) track.onended = () => {
-          if (currentSource === 'mic'){ disableToVideo(); showToast('麦克风已断开'); }
-        };
-      }
-      if (!micSource){
-        micSource = audioCtx.createMediaStreamSource(micStream);
-        micMainA = createAnalyser(MAIN_FFT);
-        micFxA   = createAnalyser(FX_FFT);
-        micMainAL = createAnalyser(MAIN_FFT);
-        micMainAR = createAnalyser(MAIN_FFT);
-        const sp = audioCtx.createChannelSplitter(2);
-        micSource.connect(sp);
-        sp.connect(micMainAL, 0);
-        sp.connect(micMainAR, 1);
-        micSource.connect(micMainA);
-        micSource.connect(micFxA);
-      }
-      currentSource = 'mic';
-      setSourceAnalysers();
-      updateSrcLive();
-      micBtn.classList.add('on');
-      sysBtn.classList.remove('on');
-      dropEl.classList.add('hidden');
-      controls.classList.add('show');
-      video.classList.remove('ready');
-      playBtn.innerHTML = ICON_PLAY;
-      resetVisualState();
-      showToast('麦克风已开启', true);
-    } catch (err){
-      console.warn('Mic error:', err);
-      let msg = '无法访问麦克风';
-      if (err && err.name === 'NotAllowedError') msg = '麦克风权限被拒绝';
-      else if (err && err.name === 'NotFoundError') msg = '未找到麦克风设备';
-      else if (err && err.name === 'NotReadableError') msg = '麦克风被其他程序占用';
-      else if (err && err.message) msg = err.message;
-      showToast(msg);
-    }
-  }
-
-  async function enableSys(){
-    if (currentSource === 'sys') return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
-      showToast('当前浏览器不支持系统音频捕获（需 Chrome / Edge 等）');
-      return;
-    }
-    try {
-      initAudio(); resumeAudio();
-      sysStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-      });
-      sysStream.getVideoTracks().forEach(t => { t.stop(); });
-      const audioTracks = sysStream.getAudioTracks();
-      if (audioTracks.length === 0){
-        showToast('没有捕获到音频。<br>请在共享对话框底部勾选「<b>分享音频</b>」后重试。');
-        sysStream.getTracks().forEach(t => t.stop());
-        sysStream = null;
-        return;
-      }
-      audioTracks[0].onended = () => {
-        if (currentSource === 'sys'){ disableToVideo(); showToast('系统音频已断开'); }
-      };
-      if (sysSource) { try { sysSource.disconnect(); } catch(e){} }
-      sysSource = audioCtx.createMediaStreamSource(sysStream);
-      if (!sysMainA){
-        sysMainA = createAnalyser(MAIN_FFT);
-        sysFxA = createAnalyser(FX_FFT);
-        sysMainAL = createAnalyser(MAIN_FFT);
-        sysMainAR = createAnalyser(MAIN_FFT);
-      }
-      const sp = audioCtx.createChannelSplitter(2);
-      sysSource.connect(sp);
-      sp.connect(sysMainAL, 0);
-      sp.connect(sysMainAR, 1);
-      sysSource.connect(sysMainA);
-      sysSource.connect(sysFxA);
-      currentSource = 'sys';
-      setSourceAnalysers();
-      updateSrcLive();
-      sysBtn.classList.add('on');
-      micBtn.classList.remove('on');
-      dropEl.classList.add('hidden');
-      controls.classList.add('show');
-      video.classList.remove('ready');
-      playBtn.innerHTML = ICON_PLAY;
-      resetVisualState();
-      const isMac = navigator.platform.toLowerCase().indexOf('mac') >= 0;
-      if (isMac) showToast('已捕获系统音频（macOS 只能捕获标签页声音）', true);
-      else showToast('已捕获系统音频', true);
-    } catch (err){
-      console.warn('Sys audio error:', err);
-      let msg = '无法捕获系统音频';
-      if (err && err.name === 'NotAllowedError') msg = '共享被取消或被拒绝';
-      else if (err && err.name === 'NotSupportedError') msg = '当前浏览器/系统不支持系统音频';
-      else if (err && err.message) msg = err.message;
-      showToast(msg);
-      if (sysStream){ sysStream.getTracks().forEach(t => t.stop()); sysStream = null; }
-    }
-  }
-
-  function createAnalyser(fftSize){
-    const a = audioCtx.createAnalyser();
-    a.fftSize = fftSize;
-    a.smoothingTimeConstant = 0.72;
-    a.minDecibels = -95;
-    a.maxDecibels = -22;
-    return a;
-  }
-
-  function setSourceAnalysers(){
-    if (currentSource === 'mic'){
-      mainAnalyser = micMainA; mainAL = micMainAL; mainAR = micMainAR; fxAnalyser = micFxA;
-    } else if (currentSource === 'sys'){
-      mainAnalyser = sysMainA; mainAL = sysMainAL; mainAR = sysMainAR; fxAnalyser = sysFxA;
-    } else {
-      mainAnalyser = videoMainA; mainAL = videoMainAL; mainAR = videoMainAR; fxAnalyser = videoFxA;
-    }
-  }
-
-  function updateSrcLive(){
-    srcLiveEl.classList.remove('show', 'mic', 'sys');
-    if (currentSource === 'mic'){
-      srcLiveEl.classList.add('show', 'mic');
-      srcLiveText.textContent = 'MIC LIVE';
-    } else if (currentSource === 'sys'){
-      srcLiveEl.classList.add('show', 'sys');
-      srcLiveText.textContent = 'SYSTEM AUDIO';
-    }
-  }
-
-  function resetVisualState(){
-    waveAnchor = -1;
-    wavePts = null;
-    particles.length = 0;
-    bassHistCount = 0; bassHistSum = 0; bassHistIdx = 0;
-    beatTimes.length = 0;
-    bpm = 0; bpmVal.textContent = '—';
-    bpmBadge.classList.remove('show');
-    pitchHz = 0; pitchVal.textContent = '—';
-    pitchBadge.classList.remove('show');
-    frozenMainTime.fill(0);
-    frozenMainFreq.fill(0);
-  }
-
-  function disableToVideo(){
-    currentSource = 'video';
-    setSourceAnalysers();
-    updateSrcLive();
-    micBtn.classList.remove('on');
-    sysBtn.classList.remove('on');
-    if (hasMedia){
-      video.classList.add('ready');
-      video.classList.toggle('hidden-bg', !videoOn);
-    } else {
-      controls.classList.remove('show');
-      dropEl.classList.remove('hidden');
-    }
-    resetVisualState();
-  }
-
-  micBtn.addEventListener('click', () => {
-    if (currentSource === 'mic') disableToVideo();
-    else enableMic();
-  });
-  sysBtn.addEventListener('click', () => {
-    if (currentSource === 'sys') disableToVideo();
-    else enableSys();
-  });
-  micLink.addEventListener('click', (e) => { e.stopPropagation(); enableMic(); });
-  sysLink.addEventListener('click', (e) => { e.stopPropagation(); enableSys(); });
-
-  function goHome(){
-    video.pause();
-    video.removeAttribute('src');
-    try { video.load(); } catch(e){}
-    if (currentSource !== 'video') disableToVideo();
-    hasMedia = false;
-    frozenMainTime.fill(0);
-    frozenMainFreq.fill(0);
-    frozenLeftTime.fill(0);
-    frozenRightTime.fill(0);
-    particles.length = 0;
-    waveAnchor = -1;
-    wavePts = null;
-    beatPulse = 0;
-    progressPeaks = null;
-    progressLoaded = false;
-    progressWrap.classList.remove('show');
-    controls.classList.remove('show');
-    dropEl.classList.remove('hidden');
-    video.classList.remove('ready', 'hidden-bg');
-    if (lastURL){ URL.revokeObjectURL(lastURL); lastURL = null; }
-  }
-  homeBtn.addEventListener('click', goHome);
-
-  function showToast(msg, info){
-    const t = document.createElement('div');
-    t.className = 'toast' + (info ? ' info' : '');
-    t.innerHTML = msg;
-    document.body.appendChild(t);
-    setTimeout(() => {
-      t.style.transition = 'opacity .4s';
-      t.style.opacity = '0';
-      setTimeout(() => t.remove(), 400);
-    }, 3600);
-  }
-
-  function initAudio(){
-    if (audioCtx) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AC();
-    try {
-      srcNode = audioCtx.createMediaElementSource(video);
-      videoMainA = createAnalyser(MAIN_FFT);
-      videoFxA   = createAnalyser(FX_FFT);
-      videoMainAL = createAnalyser(MAIN_FFT);
-      videoMainAR = createAnalyser(MAIN_FFT);
-      splitter = audioCtx.createChannelSplitter(2);
-      srcNode.connect(splitter);
-      splitter.connect(videoMainAL, 0);
-      splitter.connect(videoMainAR, 1);
-      srcNode.connect(videoMainA);
-      srcNode.connect(videoFxA);
-      videoMainA.connect(audioCtx.destination);
-    } catch(e){
-      console.warn('Video audio init failed:', e);
-    }
-    setSourceAnalysers();
-  }
-  function resumeAudio(){
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
-  }
-
-  function resize(){
-    const r = stage.getBoundingClientRect();
-    W = Math.max(1, r.width);
-    H = Math.max(1, r.height);
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width  = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    canvas.style.width  = W + 'px';
-    canvas.style.height = H + 'px';
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    bloomCanvas.width  = Math.max(1, Math.round(canvas.width / 2));
-    bloomCanvas.height = Math.max(1, Math.round(canvas.height / 2));
-    wavePts = null;
-    const wp = waveProgress.parentElement.getBoundingClientRect();
-    waveProgress.width = Math.round(wp.width * DPR);
-    waveProgress.height = Math.round(wp.height * DPR);
-    wpCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if (progressPeaks) drawProgress();
-  }
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
-
-  function roundRect(c, x, y, w, h, r){
-    r = Math.max(0, Math.min(r, w / 2, h / 2));
-    c.beginPath();
-    c.moveTo(x + r, y);
-    c.arcTo(x + w, y,     x + w, y + h, r);
-    c.arcTo(x + w, y + h, x,     y + h, r);
-    c.arcTo(x,     y + h, x,     y,     r);
-    c.arcTo(x,     y,     x + w, y,     r);
-    c.closePath();
-  }
-  function getBass(){
-    if (!mainFreqData) return 0;
-    let s = 0;
-    const n = Math.min(24, mainFreqData.length);
-    for (let i = 0; i < n; i++) s += mainFreqData[i];
-    return Math.min(1, s / (n * 255) * 1.9);
-  }
-  function getMid(){
-    if (!mainFreqData) return 0;
-    const a = 24;
-    const b = Math.min(140, mainFreqData.length);
-    let s = 0;
-    for (let i = a; i < b; i++) s += mainFreqData[i];
-    return Math.min(1, s / ((b - a) * 255) * 2.3);
-  }
-  function bandValues(out, fmin, fmax){
-    if (!mainFreqData) { out.fill(0); return; }
-    const sr = audioCtx ? audioCtx.sampleRate : 44100;
-    const binHz = sr / MAIN_FFT;
-    const N = out.length;
-    const logMin = Math.log(fmin);
-    const logRange = Math.log(fmax / fmin);
-    const maxBin = mainFreqData.length;
-    for (let i = 0; i < N; i++){
-      const t0 = i / N, t1 = (i + 1) / N;
-      const f0 = Math.exp(logMin + logRange * t0);
-      const f1 = Math.exp(logMin + logRange * t1);
-      let s0 = Math.max(0, Math.round(f0 / binHz));
-      let s1 = Math.min(maxBin - 1, Math.round(f1 / binHz));
-      if (s1 <= s0) s1 = s0 + 1;
-      let sum = 0;
-      for (let j = s0; j < s1; j++) sum += mainFreqData[j];
-      let v = sum / (s1 - s0) / 255;
-      v *= 1.25 + t0 * 1.1;
-      if (v > 1) v = 1;
-      const prev = out[i];
-      const k = v > prev ? 0.62 : 0.14;
-      out[i] = prev + (v - prev) * k;
-    }
-  }
-
-  function updateBeat(){
-    if (!beatOn){
-      beatPulse *= 0.88;
-      if (beatPulse < 0.005) beatPulse = 0;
-      return;
-    }
-    const inst = getBass();
-    const L = bassHist.length;
-    if (bassHistCount < L) bassHistCount++;
-    else bassHistSum -= bassHist[bassHistIdx];
-    bassHist[bassHistIdx] = inst;
-    bassHistSum += inst;
-    bassHistIdx = (bassHistIdx + 1) % L;
-    const avg = bassHistSum / Math.max(1, bassHistCount);
-    const now = performance.now();
-    if (inst > avg * CONFIG.beat.threshold &&
-        inst > CONFIG.beat.minLevel &&
-        now - lastBeatMs > CONFIG.beat.minGapMs){
-      beatPulse = 1.0;
-      lastBeatMs = now;
-      beatTimes.push(now);
-      if (beatTimes.length > 10) beatTimes.shift();
-      if (beatTimes.length >= 4){
-        let sum = 0;
-        for (let i = 1; i < beatTimes.length; i++) sum += beatTimes[i] - beatTimes[i-1];
-        const avgInterval = sum / (beatTimes.length - 1);
-        let b = 60000 / avgInterval;
-        while (b < 60) b *= 2;
-        while (b > 180) b /= 2;
-        bpm = Math.round(b);
-        bpmVal.textContent = bpm;
-        bpmBadge.classList.add('show');
-      }
-      if (CONFIG.midiEnabled){
-        const vel = Math.min(127, Math.max(30, Math.round(inst * 160)));
-        sendMidiNote(vel);
-      }
-    } else {
-      beatPulse *= CONFIG.beat.decay;
-      if (beatPulse < 0.005) beatPulse = 0;
-    }
-  }
-
-  function updatePitch(){
-    if (!CONFIG.pitchEnabled) return;
-    pitchTick++;
-    if (pitchTick % 8 !== 0) return;
-    if (currentSource === 'video' && (video.paused || video.ended)) return;
-    const src = mainTimeData;
-    const SIZE = Math.min(1024, src.length);
-    let rms = 0;
-    for (let i = 0; i < SIZE; i++){
-      const v = (src[i] - 128) / 128;
-      rms += v * v;
-    }
-    rms = Math.sqrt(rms / SIZE);
-    if (rms < 0.008){
-      pitchVal.textContent = '—';
-      pitchBadge.classList.remove('show');
-      return;
-    }
-    const c = new Float32Array(SIZE);
-    for (let lag = 0; lag < SIZE; lag++){
-      let s = 0;
-      for (let i = 0; i < SIZE - lag; i++){
-        s += (src[i] - 128) * (src[i + lag] - 128);
-      }
-      c[lag] = s;
-    }
-    let d = 0;
-    while (d < SIZE - 1 && c[d] > c[d + 1]) d++;
-    let maxval = -1, maxpos = -1;
-    for (let i = d; i < SIZE; i++){
-      if (c[i] > maxval){ maxval = c[i]; maxpos = i; }
-    }
-    if (maxpos <= 0){
-      pitchVal.textContent = '—';
-      return;
-    }
-    const x1 = c[maxpos - 1], x2 = c[maxpos], x3 = c[maxpos + 1];
-    const a2 = (x1 + x3 - 2 * x2) / 2;
-    const b2 = (x3 - x1) / 2;
-    let T0 = maxpos;
-    if (Math.abs(a2) > 1e-9) T0 = maxpos - b2 / (2 * a2);
-    const sr = audioCtx ? audioCtx.sampleRate : 44100;
-    const hz = sr / T0;
-    if (hz < 60 || hz > 1200){
-      pitchVal.textContent = '—';
-      pitchBadge.classList.remove('show');
-      return;
-    }
-    pitchHz = hz;
-    pitchVal.textContent = hz.toFixed(1) + ' Hz';
-    pitchBadge.classList.add('show');
-  }
-
-  function applyBloom(){
-    if (!bloomOn) return;
-    const bw = bloomCanvas.width, bh = bloomCanvas.height;
-    bloomCtx.clearRect(0, 0, bw, bh);
-    bloomCtx.drawImage(canvas, 0, 0, bw, bh);
-    const blurR = (CONFIG.bloom.blur + beatPulse * 5) * 0.5;
-    const alpha = CONFIG.bloom.alpha + beatPulse * 0.18;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.filter = 'blur(' + blurR.toFixed(1) + 'px)';
-    ctx.globalAlpha = Math.min(0.85, alpha);
-    ctx.drawImage(bloomCanvas, 0, 0, bw, bh, 0, 0, W, H);
-    ctx.filter = 'none';
-    ctx.restore();
-  }
-
-  /* ================= 自定义公式 ================= */
-  function compileFormula(expr){
-    if (!expr || !expr.trim()) return null;
-    const clean = expr.replace(/\s+/g, '');
-    if (/[^0-9a-zA-Z_+\-*/^().,]/.test(clean)) return null;
-    let js = clean
-      .replace(/\^/g, '**')
-      .replace(/\bsin\b/g, 'Math.sin')
-      .replace(/\bcos\b/g, 'Math.cos')
-      .replace(/\btan\b/g, 'Math.tan')
-      .replace(/\bexp\b/g, 'Math.exp')
-      .replace(/\blog\b/g, 'Math.log')
-      .replace(/\bsqrt\b/g, 'Math.sqrt')
-      .replace(/\babs\b/g, 'Math.abs')
-      .replace(/\bPI\b/g, 'Math.PI')
-      .replace(/\bpi\b/g, 'Math.PI');
-    try {
-      const fn = new Function('x', 'return ' + js + ';');
-      const test = fn(0.5);
-      if (typeof test !== 'number' || !isFinite(test)) return null;
-      return fn;
-    } catch(e){ return null; }
-  }
-
-  function applyFormula(){
-    const expr = fxInput.value.trim();
-    if (!expr){
-      CONFIG.customFormulaOn = false;
-      CONFIG.customFormula = null;
-      fxApplyBtn.classList.add('off');
-      fxApplyBtn.textContent = '应用';
-      showToast('已切回音频驱动', true);
-      return;
-    }
-    const fn = compileFormula(expr);
-    if (!fn){
-      showToast('公式语法错误或不支持的符号');
-      return;
-    }
-    CONFIG.customFormulaOn = true;
-    CONFIG.customFormula = fn;
-    fxApplyBtn.classList.remove('off');
-    fxApplyBtn.textContent = '已启用';
-    showToast('已启用：' + expr, true);
-  }
-  fxApplyBtn.addEventListener('click', () => {
-    if (CONFIG.customFormulaOn){
-      fxInput.value = '';
-      CONFIG.customFormulaOn = false;
-      CONFIG.customFormula = null;
-      fxApplyBtn.classList.add('off');
-      fxApplyBtn.textContent = '应用';
-      showToast('已切回音频驱动', true);
-    } else {
-      applyFormula();
-    }
-  });
-  fxInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') applyFormula();
-    e.stopPropagation();  /* 防止触发全局快捷键 */
-  });
-
-  /* ================= 渲染 ================= */
-  function render(){
-    requestAnimationFrame(render);
-    if (!mainAnalyser || W === 0) return;
-    if (currentSource === 'video' && !hasMedia){
-      ctx.clearRect(0, 0, W, H);
-      return;
-    }
-
-    const now = performance.now();
-    if (lastFrameT > 0){
-      const dt = now - lastFrameT;
-      frameAvg = frameAvg * 0.94 + dt * 0.06;
-    }
-    lastFrameT = now;
-
-    const live = (currentSource !== 'video') || (!video.paused && !video.ended);
-    if (live){
-      mainAnalyser.getByteTimeDomainData(mainTimeData);
-      mainAnalyser.getByteFrequencyData(mainFreqData);
-      frozenMainTime.set(mainTimeData);
-      frozenMainFreq.set(mainFreqData);
-      if (mainAL && mainAR){
-        mainAL.getByteTimeDomainData(leftTimeData);
-        mainAR.getByteTimeDomainData(rightTimeData);
-        frozenLeftTime.set(leftTimeData);
-        frozenRightTime.set(rightTimeData);
-      }
-    } else {
-      mainTimeData.set(frozenMainTime);
-      mainFreqData.set(frozenMainFreq);
-      leftTimeData.set(frozenLeftTime);
-      rightTimeData.set(frozenRightTime);
-    }
-
-    updateBeat();
-    updatePitch();
-
-    /* ★ f(x) 修复：去掉 Worker，主线程直接跑，每 6 帧一次 */
-    if (fxOn && fxAnalyser){
-      fxTick++;
-      if (fxTick % 6 === 0 && live){
-        fxAnalyser.getByteTimeDomainData(fxTimeData);
-        computeFxFFT();
-        updateFx(true);
-      }
-    }
-
-    ctx.clearRect(0, 0, W, H);
-
-    const beatZoom = 1 + beatPulse * CONFIG.beat.zoom;
-    ctx.save();
-    if (beatZoom > 1.0005){
-      ctx.translate(W / 2, H / 2);
-      ctx.scale(beatZoom, beatZoom);
-      ctx.translate(-W / 2, -H / 2);
-    }
-
-    if (CONFIG.customFormulaOn && CONFIG.customFormula){
-      drawFormulaDriven();
-    } else {
-      switch (mode){
-        case 'bars':      drawBars();      break;
-        case 'circle':    drawCircle();    break;
-        case 'wave':      drawWave();      break;
-        case 'particles': drawParticles(); break;
-      }
-    }
-
-    if (modeFlash > 0.01){
-      ctx.fillStyle = 'rgba(255,255,255,' + (modeFlash * 0.35).toFixed(3) + ')';
-      ctx.fillRect(0, 0, W, H);
-      modeFlash *= 0.86;
-    }
-    if (beatPulse > 0.02){
-      ctx.fillStyle = 'rgba(255,255,255,' + (beatPulse * CONFIG.beat.flash).toFixed(4) + ')';
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    ctx.restore();
-    applyBloom();
-
-    if (progressLoaded) drawProgress();
-  }
-
-  function drawFormulaDriven(){
-    const fn = CONFIG.customFormula;
-    const N = 512;
-    const vals = new Float32Array(N);
-    let minV = 1e9, maxV = -1e9;
-    for (let i = 0; i < N; i++){
-      const x = (i / N) * 4 * Math.PI;
-      let v;
-      try { v = fn(x); } catch(e){ v = 0; }
-      if (typeof v !== 'number' || !isFinite(v)) v = 0;
-      vals[i] = v;
-      if (v < minV) minV = v;
-      if (v > maxV) maxV = v;
-    }
-    const range = Math.max(0.001, maxV - minV);
-    for (let i = 0; i < N; i++){
-      vals[i] = ((vals[i] - minV) / range) * 2 - 1;
-    }
-
-    if (mode === 'wave'){
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineJoin = 'round';
-      ctx.lineCap  = 'round';
-      const midY = H * 0.5;
-      const amp = H * 0.32;
-      const grad = ctx.createLinearGradient(0, 0, W, 0);
-      const st = currentTheme.stops;
-      for (let i = 0; i < st.length; i++) grad.addColorStop(i / (st.length - 1), st[i]);
-      function path(){
-        ctx.beginPath();
-        for (let i = 0; i < N; i++){
-          const x = (i / (N - 1)) * W;
-          const y = midY - vals[i] * amp;
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-      }
-      path(); ctx.strokeStyle = grad; ctx.globalAlpha = 0.22; ctx.lineWidth = 12; ctx.stroke();
-      path(); ctx.globalAlpha = 0.45; ctx.lineWidth = 4.5; ctx.stroke();
-      path(); ctx.globalAlpha = 1; ctx.lineWidth = 2.4;
-      ctx.shadowBlur = 16; ctx.shadowColor = hexToRgba(currentTheme.c1, .85);
-      ctx.stroke(); ctx.shadowBlur = 0;
-      ctx.restore();
-      return;
-    }
-    if (mode === 'bars'){
-      const count = barVals.length;
-      const gap = Math.max(1.5, W / 1100);
-      const bw = (W - gap * (count + 1)) / count;
-      const maxH = H * 0.62;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < count; i++){
-        const v = Math.abs(vals[Math.floor(i / count * N)] || 0);
-        const h = Math.max(2, v * maxH);
-        const x = gap + i * (bw + gap);
-        const y = H - h;
-        const col = sampleRgb(currentTheme, i / (count - 1));
-        ctx.fillStyle = rgbStr(col, 0.5 + v * 0.5);
-        roundRect(ctx, x, y, bw, h, Math.min(bw / 2, 5));
-        ctx.fill();
-      }
-      ctx.restore();
-      return;
-    }
-    if (mode === 'circle'){
-      const cx = W / 2, cy = H / 2;
-      const base = Math.min(W, H) * 0.18;
-      const maxLen = Math.min(W, H) * 0.22;
-      const count = circleVals.length;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      for (let i = 0; i < count; i++){
-        const idx = Math.floor(i / count * N);
-        const v = Math.abs(vals[idx]);
-        const ang = (i / count) * TAU - Math.PI / 2;
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        const len = 3 + v * maxLen;
-        const col = sampleRgb(currentTheme, i / (count - 1));
-        ctx.strokeStyle = rgbStr(col, 0.5 + v * 0.5);
-        ctx.lineWidth = 1.6 + v * 3.4;
-        ctx.beginPath();
-        ctx.moveTo(cx + ca * base, cy + sa * base);
-        ctx.lineTo(cx + ca * (base + len), cy + sa * (base + len));
-        ctx.stroke();
-      }
-      ctx.restore();
-      return;
-    }
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const cx = W / 2, cy = H / 2;
-    for (let i = 0; i < 260; i++){
-      const idx = Math.floor(i / 260 * N);
-      const v = vals[idx];
-      const x = cx + (i / 260 - 0.5) * W * 0.9;
-      const y = cy - v * H * 0.35;
-      const rad = 1.5 + Math.abs(v) * 4;
-      const col = sampleRgb(currentTheme, i / 260);
-      ctx.fillStyle = rgbStr(col, 0.85);
-      ctx.beginPath();
-      ctx.arc(x, y, rad, 0, TAU);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawBars(){
-    bandValues(barVals, CONFIG.bars.fmin, CONFIG.bars.fmax);
-    const bass = getBass();
-    const count = barVals.length;
-    const gap  = Math.max(1.5, W / 1100);
-    const bw   = (W - gap * (count + 1)) / count;
-    const maxH = H * 0.62;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const glow = ctx.createRadialGradient(W / 2, H * 1.02, 0, W / 2, H * 1.02, H * 0.95);
-    glow.addColorStop(0, hexToRgba(currentTheme.c1, 0.05 + bass * 0.17));
-    glow.addColorStop(0.55, hexToRgba(currentTheme.c2, 0.02 + bass * 0.07));
-    glow.addColorStop(1, 'transparent');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < count; i++){
-      const v = barVals[i];
-      const h = Math.max(2, v * maxH);
-      const x = gap + i * (bw + gap);
-      const y = H - h;
-      const col = sampleRgb(currentTheme, i / (count - 1));
-      ctx.fillStyle = rgbStr(col, 0.42 + v * 0.58);
-      roundRect(ctx, x, y, bw, h, Math.min(bw / 2, 5));
-      ctx.fill();
-      if (v > 0.06){
-        const hi = [Math.min(255,col[0]+70), Math.min(255,col[1]+70), Math.min(255,col[2]+70)];
-        ctx.fillStyle = rgbStr(hi, v * 0.9);
-        roundRect(ctx, x, y, bw, Math.min(4, h), Math.min(bw / 2, 5));
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
-
-  function drawCircle(){
-    bandValues(circleVals, CONFIG.circle.fmin, CONFIG.circle.fmax);
-    const cx = W / 2, cy = H / 2;
-    const base   = Math.min(W, H) * 0.155;
-    const maxLen = Math.min(W, H) * 0.245;
-    const bass   = getBass();
-    const N = circleVals.length;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    const pr = base * (0.93 + bass * 0.13);
-    ctx.beginPath();
-    ctx.arc(cx, cy, pr, 0, TAU);
-    ctx.strokeStyle = hexToRgba(currentTheme.c1, 0.2 + bass * 0.55);
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    const halo = ctx.createRadialGradient(cx, cy, base * 0.6, cx, cy, base + maxLen * 1.15);
-    halo.addColorStop(0, hexToRgba(currentTheme.c1, 0.03 + bass * 0.1));
-    halo.addColorStop(1, 'transparent');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(cx, cy, base + maxLen * 1.2, 0, TAU);
-    ctx.fill();
-    for (let i = 0; i < N; i++){
-      const v = circleVals[i];
-      const ang = (i / N) * TAU - Math.PI / 2;
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      const len = 3 + v * maxLen;
-      const x0 = cx + ca * base, y0 = cy + sa * base;
-      const x1 = cx + ca * (base + len), y1 = cy + sa * (base + len);
-      const col = sampleRgb(currentTheme, i / (N - 1));
-      ctx.strokeStyle = rgbStr(col, 0.4 + v * 0.6);
-      ctx.lineWidth = 1.6 + v * 3.4;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawWave(){
-    const midY = H * 0.5;
-    const amp  = H * 0.28;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineJoin = 'round';
-    ctx.lineCap  = 'round';
-    const grad = ctx.createLinearGradient(0, 0, W, 0);
-    const st = currentTheme.stops;
-    for (let i = 0; i < st.length; i++) grad.addColorStop(i / (st.length - 1), st[i]);
-
-    function drawSingle(data, midYOffset){
-      const n = data.length;
-      let maxV = 0, maxIdx = 0;
-      for (let i = 0; i < n; i++){
-        const v = data[i] - 128;
-        const a = v < 0 ? -v : v;
-        if (a > maxV){ maxV = a; maxIdx = i; }
-      }
-      let anchor = waveAnchor;
-      if (anchor < 0) anchor = maxIdx;
-      else {
-        let d = maxIdx - anchor;
-        if (d >  n / 2) d -= n;
-        if (d < -n / 2) d += n;
-        anchor = ((anchor + d * CONFIG.wave.follow) % n + n) % n;
-      }
-      waveAnchor = anchor;
-
-      const POINTS = Math.max(
-        CONFIG.wave.pointsMin,
-        Math.min(CONFIG.wave.pointsMax, Math.floor(W / CONFIG.wave.pointsDiv))
-      );
-      if (!wavePts || wavePts.length !== POINTS * 2){
-        wavePts = new Float32Array(POINTS * 2);
-      }
-      for (let p = 0; p < POINTS; p++){
-        const t = p / (POINTS - 1);
-        const bufF = anchor + (t - 0.5) * n;
-        const bufIdx = ((bufF % n) + n) % n;
-        const i0 = Math.floor(bufIdx);
-        const i1 = (i0 + 1) % n;
-        const frac = bufIdx - i0;
-        const v = ((data[i0] * (1 - frac) + data[i1] * frac) - 128) / 128;
-        wavePts[p * 2]     = t * W;
-        wavePts[p * 2 + 1] = midYOffset + v * amp;
-      }
-      function buildPath(){
-        ctx.beginPath();
-        ctx.moveTo(wavePts[0], wavePts[1]);
-        for (let i = 1; i < POINTS; i++) ctx.lineTo(wavePts[i * 2], wavePts[i * 2 + 1]);
-      }
-      buildPath(); ctx.strokeStyle = grad; ctx.globalAlpha = 0.18; ctx.lineWidth = 12; ctx.stroke();
-      buildPath(); ctx.globalAlpha = 0.4; ctx.lineWidth = 4.5; ctx.stroke();
-      buildPath(); ctx.globalAlpha = 1; ctx.lineWidth = 2.0 + getBass() * 1.2;
-      ctx.shadowBlur = 16; ctx.shadowColor = hexToRgba(currentTheme.c1, .85);
-      ctx.stroke(); ctx.shadowBlur = 0;
-    }
-
-    if (stereoOn && mainAL && mainAR){
-      waveAnchor = -1;
-      drawSingle(leftTimeData,  H * 0.32);
-      waveAnchor = -1;
-      drawSingle(rightTimeData, H * 0.68);
-    } else {
-      waveAnchor = -1;
-      drawSingle(mainTimeData, midY);
-    }
-    ctx.globalAlpha = 0.1;
-    ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(W, midY);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawParticles(){
-    const cx = W / 2, cy = H / 2;
-    const bass = getBass();
-    const mid  = getMid();
-    const maxR = Math.hypot(W, H) * 0.55;
-    const maxP = CONFIG.adaptiveQuality
-      ? (frameAvg > 24 ? CONFIG.particles.maxLow : CONFIG.particles.maxHigh)
-      : CONFIG.particles.maxHigh;
-    const spawn = Math.floor(bass * CONFIG.particles.bassRate + mid * CONFIG.particles.midRate);
-    for (let k = 0; k < spawn && particles.length < maxP; k++){
-      particles.push({
-        a: Math.random() * TAU,
-        r: 14 + Math.random() * 46,
-        va: (Math.random() - 0.5) * 0.024,
-        speed: 1.1 + Math.random() * 4.2,
-        size: 1.1 + Math.random() * 3.4,
-        col: sampleRgb(currentTheme, Math.random()),
-        life: 1
-      });
-    }
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, 130 + bass * 190);
-    core.addColorStop(0, hexToRgba(currentTheme.c1, 0.16 + bass * 0.42));
-    core.addColorStop(0.5, hexToRgba(currentTheme.c2, 0.05 + bass * 0.15));
-    core.addColorStop(1, 'transparent');
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 130 + bass * 200, 0, TAU);
-    ctx.fill();
-    for (let i = particles.length - 1; i >= 0; i--){
-      const p = particles[i];
-      p.r    += p.speed * (0.55 + bass * 2.6);
-      p.a    += p.va;
-      p.life -= 0.0075;
-      if (p.life <= 0 || p.r > maxR){ particles.splice(i, 1); continue; }
-      const x = cx + Math.cos(p.a) * p.r;
-      const y = cy + Math.sin(p.a) * p.r;
-      const alpha = Math.max(0, p.life) * 0.92;
-      const rad = p.size * (0.45 + p.life * 0.75);
-      ctx.beginPath();
-      ctx.arc(x, y, rad, 0, TAU);
-      ctx.fillStyle = rgbStr(p.col, alpha);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function fmtFreq(f){
-    if (f >= 1000) return (f / 1000).toFixed(2) + 'k';
-    return f.toFixed(f < 100 ? 1 : 0);
-  }
-  function fmtPhase(p){
-    let v = p % (Math.PI * 2);
-    if (v > Math.PI) v -= Math.PI * 2;
-    if (v < -Math.PI) v += Math.PI * 2;
-    return (v >= 0 ? ' + ' : ' − ') + Math.abs(v).toFixed(2);
-  }
-  function parabolaPeak(y1, y2, y3){
-    const denom = y1 - 2 * y2 + y3;
-    if (Math.abs(denom) < 1e-9) return 0;
-    return 0.5 * (y1 - y3) / denom;
-  }
-  function extractPeaks(){
-    const sr = audioCtx ? audioCtx.sampleRate : 44100;
-    const binHz = sr / FX_FFT;
-    const kMin = CONFIG.fft.freqMin;
-    const kMax = CONFIG.fft.freqMax;
-    const th = CONFIG.fft.peakThreshold;
-    const cand = [];
-    const loMax = Math.min(Math.floor(kMax / binHz), FX_FFT/2 - 3);
-    const loMin = Math.max(2, Math.ceil(kMin / binHz));
-    for (let k = loMin; k < loMax; k++){
-      const v = fxMag[k];
-      if (v < th) continue;
-      if (v >= fxMag[k-1] && v > fxMag[k+1] && v >= fxMag[k-2] && v > fxMag[k+2]){
-        let kReal = k;
-        if (CONFIG.fft.parabolaInterp){
-          kReal = k + parabolaPeak(fxMag[k-1], fxMag[k], fxMag[k+1]);
-        }
-        cand.push({
-          freq: kReal * binHz,
-          amp: v,
-          phase: fxUnwrappedPhase[k] || fxPhase[k]
-        });
-      }
-    }
-    cand.sort((a, b) => b.amp - a.amp);
-    return cand.slice(0, CONFIG.fft.maxPeaks);
-  }
-  function updateFx(){
-    if (!fxOn || !audioCtx) return;
-    if (CONFIG.customFormulaOn) return;
-    const peaks = extractPeaks();
-    let html = '<span class="fn">f</span><span class="dim">(x) = </span>';
-    if (peaks.length === 0){
-      html += '<span class="num">0</span>';
-    } else {
-      const parts = [];
-      peaks.forEach((p, idx) => {
-        const amp = p.amp.toFixed(2);
-        const coef = (amp === '1.00') ? '' : ('<span class="num">' + amp + '</span>·');
-        let term = coef +
-          '<span class="fn">cos</span><span class="dim">(2π·</span>' +
-          '<span class="num">' + fmtFreq(p.freq) + '</span>' +
-          '<span class="dim">·x</span>' +
-          '<span class="ph">' + fmtPhase(p.phase) + '</span>' +
-          '<span class="dim">)</span>';
-        if (idx > 0) term = '<span class="dim"> + </span>' + term;
-        parts.push(term);
-      });
-      html += parts.join('');
-    }
-    fxFormula.innerHTML = html;
-    fxBadge.textContent = peaks.length ? 'REAL · 含相位' : 'SILENT';
-    drawFxGraph(peaks);
-  }
-  function drawFxGraph(peaks){
-    const rect = fxGraph.getBoundingClientRect();
-    const gw = Math.max(1, Math.round(rect.width));
-    const gh = Math.max(1, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (fxGraph.width !== gw * dpr || fxGraph.height !== gh * dpr){
-      fxGraph.width  = gw * dpr;
-      fxGraph.height = gh * dpr;
-    }
-    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    fxCtx.clearRect(0, 0, gw, gh);
-    fxCtx.strokeStyle = 'rgba(255,255,255,.06)';
-    fxCtx.lineWidth = 1;
-    fxCtx.beginPath();
-    for (let i = 1; i < 4; i++){
-      const x = (i / 4) * gw;
-      fxCtx.moveTo(x, 0); fxCtx.lineTo(x, gh);
-    }
-    fxCtx.moveTo(0, gh / 2); fxCtx.lineTo(gw, gh / 2);
-    fxCtx.stroke();
-
-    if (CONFIG.customFormulaOn && CONFIG.customFormula){
-      const fn = CONFIG.customFormula;
-      const grad = fxCtx.createLinearGradient(0, 0, gw, 0);
-      const st = currentTheme.stops;
-      for (let i = 0; i < st.length; i++) grad.addColorStop(i / (st.length - 1), st[i]);
-      const M = Math.max(120, gw);
-      let minV = 1e9, maxV = -1e9;
-      const vals = new Float32Array(M + 1);
-      for (let i = 0; i <= M; i++){
-        const x = (i / M) * 4 * Math.PI;
-        let v;
-        try { v = fn(x); } catch(e){ v = 0; }
-        if (typeof v !== 'number' || !isFinite(v)) v = 0;
-        vals[i] = v;
-        if (v < minV) minV = v;
-        if (v > maxV) maxV = v;
-      }
-      const range = Math.max(0.001, maxV - minV);
-      fxCtx.beginPath();
-      for (let i = 0; i <= M; i++){
-        const px = (i / M) * gw;
-        const py = gh / 2 - ((vals[i] - minV) / range * 2 - 1) * (gh / 2 - 6);
-        if (i === 0) fxCtx.moveTo(px, py); else fxCtx.lineTo(px, py);
-      }
-      fxCtx.strokeStyle = grad;
-      fxCtx.lineWidth = 1.8;
-      fxCtx.lineJoin = 'round';
-      fxCtx.shadowBlur = 10;
-      fxCtx.shadowColor = hexToRgba(currentTheme.c1, .7);
-      fxCtx.stroke();
-      fxCtx.shadowBlur = 0;
-      return;
-    }
-
-    if (peaks.length === 0){
-      fxCtx.beginPath();
-      fxCtx.moveTo(0, gh / 2); fxCtx.lineTo(gw, gh / 2);
-      fxCtx.strokeStyle = hexToRgba(currentTheme.c1, .35);
-      fxCtx.lineWidth = 1.6;
-      fxCtx.stroke();
-      return;
-    }
-    let maxF = 0;
-    for (const p of peaks) if (p.freq > maxF) maxF = p.freq;
-    if (maxF < 50) maxF = 50;
-    const span = 4 / maxF;
-    let ampSum = 0;
-    for (const p of peaks) ampSum += p.amp;
-    if (ampSum < 1e-4) ampSum = 1;
-    const grad = fxCtx.createLinearGradient(0, 0, gw, 0);
-    const st = currentTheme.stops;
-    for (let i = 0; i < st.length; i++) grad.addColorStop(i / (st.length - 1), st[i]);
-    const M = Math.max(160, gw);
-    const pad = 6;
-    fxCtx.beginPath();
-    for (let i = 0; i <= M; i++){
-      const x = (i / M) * span;
-      let y = 0;
-      for (const p of peaks){
-        y += p.amp * Math.cos(2 * Math.PI * p.freq * x + p.phase);
-      }
-      y /= ampSum;
-      const px = (i / M) * gw;
-      const py = gh / 2 - y * (gh / 2 - pad);
-      if (i === 0) fxCtx.moveTo(px, py);
-      else fxCtx.lineTo(px, py);
-    }
-    fxCtx.strokeStyle = grad;
-    fxCtx.lineWidth = 1.8;
-    fxCtx.lineJoin = 'round';
-    fxCtx.shadowBlur = 10;
-    fxCtx.shadowColor = hexToRgba(currentTheme.c1, .7);
-    fxCtx.stroke();
-    fxCtx.shadowBlur = 0;
-  }
-
-  async function computeProgressPeaks(file){
-    try {
-      const arrayBuf = await file.arrayBuffer();
-      const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const decoded = await tmpCtx.decodeAudioData(arrayBuf.slice(0));
-      tmpCtx.close();
-      const ch = decoded.getChannelData(0);
-      const N = 400;
-      const blockSize = Math.floor(ch.length / N);
-      const peaks = new Float32Array(N);
-      for (let i = 0; i < N; i++){
-        let max = 0;
-        const start = i * blockSize;
-        for (let j = 0; j < blockSize; j += 4){
-          const v = Math.abs(ch[start + j] || 0);
-          if (v > max) max = v;
-        }
-        peaks[i] = max;
-      }
-      let mx = 0;
-      for (let i = 0; i < N; i++) if (peaks[i] > mx) mx = peaks[i];
-      if (mx > 0) for (let i = 0; i < N; i++) peaks[i] /= mx;
-      progressPeaks = peaks;
-      progressLoaded = true;
-      progressWrap.classList.add('show');
-      drawProgress();
-    } catch(e){
-      console.warn('progress compute failed:', e);
-      progressPeaks = null;
-      progressLoaded = false;
-    }
-  }
-
-  function drawProgress(){
-    if (!progressPeaks) return;
-    const wp = waveProgress.parentElement.getBoundingClientRect();
-    const w = wp.width;
-    const h = wp.height;
-    wpCtx.clearRect(0, 0, w, h);
-    const N = progressPeaks.length;
-    const barW = w / N;
-    const dur = video.duration || 1;
-    const cur = video.currentTime || 0;
-    const progress = cur / dur;
-    for (let i = 0; i < N; i++){
-      const v = progressPeaks[i];
-      const bh = Math.max(1, v * (h - 4));
-      const x = i * barW;
-      const y = (h - bh) / 2;
-      const played = (i / N) < progress;
-      wpCtx.fillStyle = played ? currentTheme.c1 : 'rgba(255,255,255,.18)';
-      wpCtx.fillRect(x + 0.5, y, Math.max(0.5, barW - 1), bh);
-    }
-    const px = progress * w;
-    wpCtx.fillStyle = '#fff';
-    wpCtx.fillRect(px - 1, 0, 2, h);
-  }
-
-  function isMediaFile(file){
-    if (!file) return false;
-    const t = file.type || '';
-    if (t.startsWith('video/') || t.startsWith('audio/')) return true;
-    return /\.(mp4|webm|mov|m4v|ogv|mkv|mp3|wav|m4a|aac|flac|ogg|oga|opus)$/i.test(file.name || '');
-  }
-
-  function loadFile(file){
-    if (!isMediaFile(file)){
-      showToast('请上传视频或音频文件（MP4 / WebM / MP3 / WAV / M4A 等）');
-      return;
-    }
-    initAudio();
-    resumeAudio();
-    if (currentSource !== 'video') disableToVideo();
-
-    if (lastURL) URL.revokeObjectURL(lastURL);
-    lastURL = URL.createObjectURL(file);
-    video.src = lastURL;
-    video.loop = loopOn;
-    video.load();
-
-    hasMedia = true;
-    particles.length = 0;
-    waveAnchor = -1;
-    wavePts = null;
-    frozenMainTime.fill(0);
-    frozenMainFreq.fill(0);
-    frozenLeftTime.fill(0);
-    frozenRightTime.fill(0);
-    beatPulse = 0;
-    bassHistCount = 0; bassHistSum = 0; bassHistIdx = 0;
-    beatTimes.length = 0;
-    bpm = 0; bpmVal.textContent = '—';
-    pitchHz = 0; pitchVal.textContent = '—';
-
-    dropEl.classList.add('hidden');
-    controls.classList.add('show');
-    video.classList.add('ready');
-    video.classList.toggle('hidden-bg', !videoOn);
-    updateSrcLive();
-
-    playBtn.innerHTML = ICON_PAUSE;
-    const p = video.play();
-    if (p && p.catch) p.catch(() => { playBtn.innerHTML = ICON_PLAY; });
-
-    hintEl.classList.add('show');
-    setTimeout(() => hintEl.classList.remove('show'), 6500);
-
-    progressPeaks = null;
-    progressLoaded = false;
-    progressWrap.classList.remove('show');
-    computeProgressPeaks(file);
-  }
-
-  function togglePlay(){
-    if (!hasMedia || currentSource !== 'video') return;
-    resumeAudio();
-    if (video.paused) video.play().catch(()=>{});
-    else video.pause();
-  }
-  function fmt(t){
-    if (!isFinite(t) || t < 0) t = 0;
-    const m = Math.floor(t / 60);
-    const s = Math.floor(t % 60);
-    return m + ':' + String(s).padStart(2, '0');
-  }
-  function fmtRemain(t){
-    if (!isFinite(t) || t < 0) t = 0;
-    return '-' + fmt(t);
-  }
-  function paintSeek(p){
-    p = Math.max(0, Math.min(1, p));
-    const pct = (p * 100).toFixed(2);
-    seekEl.style.background =
-      'linear-gradient(90deg,' + currentTheme.c1 + ' 0%,' +
-      currentTheme.c2 + ' ' + pct + '%,rgba(255,255,255,.15) ' + pct + '%)';
-  }
-  function paintVol(v){
-    const pct = (v * 100).toFixed(2);
-    volEl.style.background =
-      'linear-gradient(90deg,' + currentTheme.c1 + ' 0%,' +
-      currentTheme.c2 + ' ' + pct + '%,rgba(255,255,255,.15) ' + pct + '%)';
-  }
-
-  playBtn.addEventListener('click', togglePlay);
-  openBtn.addEventListener('click', () => fileInput.click());
-  document.getElementById('pickBtn').addEventListener('click', (e) => {
-    e.stopPropagation(); fileInput.click();
-  });
-  dropCard.addEventListener('click', (e) => {
-    if (e.target.closest('#micLink') || e.target.closest('#sysLink')) return;
-    fileInput.click();
-  });
-  fileInput.addEventListener('change', (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (f) loadFile(f);
-    fileInput.value = '';
-  });
-
-  video.addEventListener('play',  () => { playBtn.innerHTML = ICON_PAUSE; resumeAudio(); });
-  video.addEventListener('pause', () => { if (currentSource === 'video') playBtn.innerHTML = ICON_PLAY; });
-  video.addEventListener('ended', () => { playBtn.innerHTML = ICON_PLAY; });
-
-  video.addEventListener('error', () => {
-    if (currentSource !== 'video') return;
-    const err = video.error;
-    let msg = '无法播放该文件';
-    if (err){
-      switch (err.code){
-        case 1: msg = '加载被中止'; break;
-        case 2: msg = '网络错误'; break;
-        case 3: msg = '解码失败，浏览器可能不支持该编码'; break;
-        case 4: msg = '文件格式或编解码器不受支持'; break;
-      }
-    }
-    showToast(msg + '（请尝试 MP4 / WebM / MP3）');
-    setTimeout(goHome, 2200);
-  });
-
-  video.addEventListener('loadedmetadata', () => {
-    curEl.textContent = '0:00';
-    durEl.textContent = fmtRemain(video.duration || 0);
-    seekEl.value = 0; paintSeek(0);
-  });
-  video.addEventListener('timeupdate', () => {
-    if (seeking) return;
-    const d = video.duration;
-    if (!d || !isFinite(d)) return;
-    const p = video.currentTime / d;
-    seekEl.value = Math.round(p * 1000);
-    paintSeek(p);
-    curEl.textContent = fmt(video.currentTime);
-    durEl.textContent = fmtRemain(d - video.currentTime);
-  });
-  seekEl.addEventListener('input', () => {
-    if (currentSource !== 'video') return;
-    const d = video.duration;
-    if (!d || !isFinite(d)) return;
-    seeking = true;
-    const p = seekEl.value / 1000;
-    paintSeek(p);
-    curEl.textContent = fmt(p * d);
-    durEl.textContent = fmtRemain(d - p * d);
-    video.currentTime = p * d;
-  });
-  seekEl.addEventListener('change', () => { seeking = false; });
-  window.addEventListener('pointerup', () => { seeking = false; });
-
-  volEl.addEventListener('input', () => {
-    video.volume = parseFloat(volEl.value);
-    paintVol(video.volume);
-  });
-
-  function buildShareUrl(){
-    const params = new URLSearchParams();
-    const themeKey = Object.keys(THEMES).find(k => THEMES[k] === currentTheme);
-    if (themeKey && themeKey !== 'aurora') params.set('theme', themeKey);
-    if (mode !== 'bars') params.set('mode', mode);
-    if (!bloomOn) params.set('bloom', '0');
-    if (!beatOn) params.set('beat', '0');
-    if (stereoOn) params.set('stereo', '1');
-    if (fxOn) params.set('fx', '1');
-    if (CONFIG.customFormulaOn && fxInput.value.trim()){
-      params.set('expr', fxInput.value.trim());
-    }
-    if (!videoOn) params.set('bg', '0');
-    const qs = params.toString();
-    return location.origin + location.pathname + (qs ? '?' + qs : '');
-  }
-  shareBtn.addEventListener('click', async () => {
-    const url = buildShareUrl();
-    try {
-      if (navigator.clipboard) await navigator.clipboard.writeText(url);
-      else {
-        const ta = document.createElement('textarea');
-        ta.value = url; document.body.appendChild(ta); ta.select();
-        document.execCommand('copy'); ta.remove();
-      }
-      showToast('分享链接已复制', true);
-    } catch(e){
-      prompt('复制链接：', url);
-    }
-  });
-  window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.shiftKey && e.code === 'KeyC'){
-      e.preventDefault();
-      shareBtn.click();
-    }
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
-    if (e.code === 'Space'){ e.preventDefault(); togglePlay(); }
-    else if (e.code === 'ArrowRight' && currentSource === 'video') video.currentTime = Math.min(video.duration || 0, video.currentTime + 5);
-    else if (e.code === 'ArrowLeft'  && currentSource === 'video') video.currentTime = Math.max(0, video.currentTime - 5);
-    else if (e.code === 'KeyB') bgBtn.click();
-    else if (e.code === 'KeyF') fxBtn.click();
-    else if (e.code === 'KeyL') loopBtn.click();
-    else if (e.code === 'KeyK') beatBtn.click();
-    else if (e.code === 'KeyO') bloomBtn.click();
-    else if (e.code === 'KeyM') micBtn.click();
-    else if (e.code === 'KeyS') sysBtn.click();
-    else if (e.code === 'KeyT') stereoBtn.click();
-    else if (e.code === 'KeyI') midiBtn.click();
-    else if (e.code === 'KeyP') paramsBtn.click();
-    else if (e.code === 'Escape') goHome();
-  });
-
-  document.querySelectorAll('.mode-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      mode = btn.dataset.mode;
-      modeFlash = 1.0;
-      particles.length = 0;
-      barVals.fill(0);
-      circleVals.fill(0);
-      waveAnchor = -1;
-    });
-  });
-
-  let dragDepth = 0;
-  window.addEventListener('dragenter', (e) => {
-    e.preventDefault(); dragDepth++; dropCard.classList.add('over');
-  });
-  window.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-  });
-  window.addEventListener('dragleave', (e) => {
-    e.preventDefault();
-    dragDepth = Math.max(0, dragDepth - 1);
-    if (dragDepth === 0) dropCard.classList.remove('over');
-  });
-  window.addEventListener('drop', (e) => {
-    e.preventDefault(); dragDepth = 0; dropCard.classList.remove('over');
-    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) loadFile(f);
-  });
-  document.addEventListener('contextmenu', (e) => {
-    if (e.target === canvas) e.preventDefault();
-  });
-
-  /* ================= 启动 ================= */
-  buildThemePicker();
-
-  const urlParams = new URLSearchParams(location.search);
-  let savedTheme = urlParams.get('theme') || 'aurora';
-  let savedBg = urlParams.get('bg') !== null ? urlParams.get('bg') : '1';
-  let savedFx = urlParams.get('fx') || '0';
-  let savedBeat = urlParams.get('beat') !== null ? urlParams.get('beat') : '1';
-  let savedBloom = urlParams.get('bloom') !== null ? urlParams.get('bloom') : '1';
-  let savedStereo = urlParams.get('stereo') || '0';
-  const savedExpr = urlParams.get('expr') || '';
-  const savedMode = urlParams.get('mode') || 'bars';
-
-  try {
-    if (!urlParams.get('theme')) savedTheme = localStorage.getItem('av_theme') || 'aurora';
-    if (urlParams.get('bg') === null) savedBg = localStorage.getItem('av_bg') || '1';
-    if (!urlParams.get('fx')) savedFx = localStorage.getItem('av_fx') || '0';
-    if (urlParams.get('beat') === null) savedBeat = localStorage.getItem('av_beat') || '1';
-    if (urlParams.get('bloom') === null) savedBloom = localStorage.getItem('av_bloom') || '1';
-    if (!urlParams.get('stereo')) savedStereo = localStorage.getItem('av_stereo') || '0';
-  } catch(e){}
-
-  /* 恢复参数 */
-  try {
-    ['bars.count','circle.count','wave.follow','particles.bassRate',
-     'beat.threshold','bloom.alpha','bloom.blur'].forEach(k => {
-      const v = localStorage.getItem('av_cfg_' + k);
-      if (v === null) return;
-      const parts = k.split('.');
-      let obj = CONFIG;
-      for (let i = 0; i < parts.length - 1; i++) obj = obj[parts[i]];
-      obj[parts[parts.length - 1]] = parseFloat(v);
-    });
-    /* 应用后重建数组 */
-    rebuildArrays();
-    /* 同步 UI */
-    const map = {
-      'prBars':    ['bars.count', false],
-      'prCircle':  ['circle.count', false],
-      'prWave':    ['wave.follow', 2],
-      'prPtc':     ['particles.bassRate', false],
-      'prBeat':    ['beat.threshold', 2],
-      'prBloom':   ['bloom.alpha', 2],
-      'prBlur':    ['bloom.blur', false]
+});
+els.trackList.addEventListener('input',function(e){
+  if(e.target.dataset.act!=='gain')return;
+  var el=e.target.closest('.track'),t=findTrack(el&&el.dataset.track);if(!t)return;
+  t.gain=parseFloat(e.target.value);
+  if(t.gainNode)t.gainNode.gain.value=audible(t)?t.gain:0;
+  var lab=el.querySelector('.trk-gain');if(lab)lab.textContent=Math.round(t.gain*100);
+});
+els.trackList.addEventListener('pointerdown',function(e){
+  var el=e.target.closest('.track');if(!el)return;
+  var t=findTrack(el.dataset.track);if(!t)return;
+  var act=e.target.dataset.act;
+  if(act==='clip')return;
+  if(act==='in'||act==='out'){
+    var clip=el.querySelector('.clip'),box=clip.getBoundingClientRect(),d=t.buffer.duration;
+    var move=function(ev){
+      var x=Math.max(0,Math.min(box.width,ev.clientX-box.left));
+      var sec=x/box.width*d;
+      if(act==='in'){t.clipIn=Math.min(sec,t.clipOut-0.05);}
+      else{t.clipOut=Math.max(sec,t.clipIn+0.05);}
+      drawClip(el,t);updateClipFoot(el,t);rebuildDuration();
     };
-    Object.keys(map).forEach(id => {
-      const [path, fixed] = map[id];
-      const parts = path.split('.');
-      let obj = CONFIG;
-      for (let i = 0; i < parts.length - 1; i++) obj = obj[parts[i]];
-      const v = obj[parts[parts.length - 1]];
-      const slider = document.getElementById(id);
-      if (slider) slider.value = v;
-      const valEl = document.getElementById(id.replace('pr', 'pv'));
-      if (valEl) valEl.textContent = fixed ? v.toFixed(fixed) : v;
-    });
-  } catch(e){}
+    var up=function(){window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);};
+    window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);
+    return;
+  }
+  // 拖拽片段 offset
+  if(e.target.closest('.clip')){
+    var clip2=el.querySelector('.clip'),b2=clip2.getBoundingClientRect();
+    var startX=e.clientX,startOff=t.offset;
+    var mv=function(ev){
+      var dx=ev.clientX-startX;
+      var sec=dx/b2.width*(S.duration||t.buffer.duration);
+      t.offset=Math.max(0,Math.min(60,startOff+sec));
+      updateClipFoot(el,t);rebuildDuration();drawProgress();
+    };
+    var u=function(){window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',u);};
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',u);
+  }
+});
 
-  applyTheme(savedTheme);
-  if (savedBg === '0'){
-    videoOn = false;
-    video.classList.add('hidden-bg');
-    bgBtn.classList.remove('on');
-    bgBtn.innerHTML = BG_OFF;
+/* ---------- 波形进度 ---------- */
+function drawProgress(){
+  var cv=els.waveProg;if(!cv)return;
+  var box=cv.parentElement.getBoundingClientRect();
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=Math.max(1,Math.round(box.width*dpr));cv.height=Math.max(1,Math.round(box.height*dpr));
+  var c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+  var w=box.width,h=box.height;
+  c.clearRect(0,0,w,h);
+  if(!S.tracks.length)return;
+  var dur=S.duration||1;
+  var step=Math.max(1,Math.floor(w/2));
+  var acc=new Float32Array(step);
+  S.tracks.forEach(function(t){
+    var p=t.peaks,n=p.length;
+    for(var i=0;i<step;i++){
+      var st=i/step*dur - t.offset + t.clipIn;
+      var idx=Math.floor(st/t.buffer.duration*n);
+      if(idx>=0&&idx<n)acc[i]=Math.max(acc[i],p[idx]*t.gain);
+    }
+  });
+  var mid=h/2;
+  c.strokeStyle=hexToRgba(theme.c1,.85);c.lineWidth=1;
+  c.beginPath();
+  for(var i=0;i<step;i++){
+    var x=i/step*w,a=acc[i]*mid*0.9;
+    c.moveTo(x,mid-a);c.lineTo(x,mid+a);
   }
-  if (savedFx === '1'){
-    fxOn = true;
-    fxBtn.classList.add('on');
-    fxPanel.classList.add('show');
+  c.stroke();
+  var px=S.playhead/dur*w;
+  c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(px,0);c.lineTo(px,h);c.stroke();
+}
+function paintSeek(){
+  if(!els.seek)return;
+  var p=S.duration?S.playhead/S.duration:0;
+  els.seek.value=Math.round(p*1000);
+  var pct=p*100;
+  els.seek.style.background='linear-gradient(90deg,'+theme.c1+' 0%,'+theme.c1+' '+pct+'%,#3b3d45 '+pct+'%,#3b3d45 100%)';
+}
+
+/* ---------- 可视化 ---------- */
+function resize(){
+  var r=els.stage.getBoundingClientRect();W=Math.max(1,r.width);H=Math.max(1,r.height);
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  els.canvas.width=Math.round(W*DPR);els.canvas.height=Math.round(H*DPR);
+  els.canvas.style.width=W+'px';els.canvas.style.height=H+'px';
+  CX=els.canvas.getContext('2d');CX.setTransform(DPR,0,0,DPR,0,0);
+  if(!bloomCv){bloomCv=document.createElement('canvas');bloomCtx=bloomCv.getContext('2d');}
+  bloomCv.width=Math.max(1,Math.round(els.canvas.width/2));bloomCv.height=Math.max(1,Math.round(els.canvas.height/2));
+  document.querySelectorAll('.clip-cv').forEach(function(cv){
+    var t=findTrack(cv.closest('.track').dataset.track);if(t)drawClip(cv.closest('.track'),t);
+  });
+  drawProgress();
+}
+function fftInPlace(re,im){
+  var n=re.length;
+  for(var i=1,j=0;i<n;i++){
+    var bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;
+    if(i<j){var t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}
   }
-  if (savedBeat === '0'){
-    beatOn = false; CONFIG.beat.enabled = false; beatBtn.classList.remove('on');
-  }
-  if (savedBloom === '0'){
-    bloomOn = false; CONFIG.bloom.enabled = false; bloomBtn.classList.remove('on');
-  }
-  if (savedStereo === '1'){
-    stereoOn = true; CONFIG.stereo = true; stereoBtn.classList.add('on');
-  }
-  if (savedExpr){
-    fxInput.value = savedExpr;
-    const fn = compileFormula(savedExpr);
-    if (fn){
-      CONFIG.customFormulaOn = true;
-      CONFIG.customFormula = fn;
-      fxApplyBtn.classList.remove('off');
-      fxApplyBtn.textContent = '已启用';
+  for(var len=2;len<=n;len<<=1){
+    var half=len>>1,ang=-2*Math.PI/len,wR=Math.cos(ang),wI=Math.sin(ang);
+    for(var i2=0;i2<n;i2+=len){
+      var cR=1,cI=0;
+      for(var j2=0;j2<half;j2++){
+        var uR=re[i2+j2],uI=im[i2+j2],xR=re[i2+j2+half],xI=im[i2+j2+half];
+        var vR=xR*cR-xI*cI,vI=xR*cI+xI*cR;
+        re[i2+j2]=uR+vR;im[i2+j2]=uI+vI;re[i2+j2+half]=uR-vR;im[i2+j2+half]=uI-vI;
+        var nR=cR*wR-cI*wI;cI=cR*wI+cI*wR;cR=nR;
+      }
     }
   }
-  if (savedMode && savedMode !== 'bars'){
-    document.querySelectorAll('.mode-btn').forEach(b => {
-      if (b.dataset.mode === savedMode){
-        document.querySelectorAll('.mode-btn').forEach(x => x.classList.remove('active'));
-        b.classList.add('active');
-        mode = savedMode;
-      }
-    });
+}
+var FX_N=8192,fxRe=new Float32Array(FX_N),fxIm=new Float32Array(FX_N),fxMag=new Float32Array(FX_N/2),fxPhase=new Float32Array(FX_N/2),fxPrev=new Float32Array(FX_N/2),fxWin=new Float32Array(FX_N);
+for(var i=0;i<FX_N;i++)fxWin[i]=0.5*(1-Math.cos(2*Math.PI*i/(FX_N-1)));
+function computeFx(){
+  if(!fxAnalyser||!S.playing)return;
+  fxAnalyser.getByteTimeDomainData(fxTimeData);
+  for(var i=0;i<FX_N;i++){fxRe[i]=(fxTimeData[i]-128)/128*fxWin[i];fxIm[i]=0;}
+  fftInPlace(fxRe,fxIm);
+  for(var k=0;k<FX_N/2;k++){
+    var r=fxRe[k],im=fxIm[k];fxMag[k]=Math.sqrt(r*r+im*im)*4/FX_N;
+    var p=Math.atan2(im,r),d=p-fxPrev[k];
+    if(d>Math.PI)d-=TAU;else if(d<-Math.PI)d+=TAU;
+    fxPhase[k]+=d;fxPrev[k]=p;
   }
+}
+function bandValues(fmin,fmax,count,out){
+  if(!analyser||!ctxA)return;
+  var nyq=ctxA.sampleRate/2,len=freqData.length;
+  for(var i=0;i<count;i++){
+    var f0=fmin*Math.pow(fmax/fmin,i/count),f1=fmin*Math.pow(fmax/fmin,(i+1)/count);
+    var a=Math.max(0,Math.min(len-1,Math.floor(f0/nyq*len)));
+    var b=Math.max(a+1,Math.min(len,Math.ceil(f1/nyq*len)));
+    var mx=0;for(var j=a;j<b;j++)if(freqData[j]>mx)mx=freqData[j];
+    out[i]=mx/255;
+  }
+}
+function updateBeat(dt){
+  if(!S.beat||!S.playing){beatPulse=Math.max(0,beatPulse-dt*3);return;}
+  bass=bass*0.9+getBand(30,180)*0.1;
+  mid=mid*0.9+getBand(180,2000)*0.1;
+  var now=performance.now();
+  if(bass>0.28&&bass>cfg.beatSens*0.18&&now-(beatTimes[beatTimes.length-1]||0)>130){
+    beatTimes.push(now);if(beatTimes.length>42)beatTimes.shift();
+    if(beatTimes.length>3){
+      var gaps=[];for(var i=1;i<beatTimes.length;i++)gaps.push(beatTimes[i]-beatTimes[i-1]);
+      var avg=gaps.reduce(function(a,b){return a+b;},0)/gaps.length;
+      if(avg>200&&avg<2000)bpm=Math.round(60000/avg);
+    }
+    beatPulse=1;
+    if(S.midi)sendMidi(60,120);
+  }
+  beatPulse=Math.max(0,beatPulse-dt*2.6);
+  if(bpm&&els.bpmVal)els.bpmVal.textContent=bpm;
+  if(bpm&&els.bpmBadge)els.bpmBadge.classList.add('show');
+}
+function getBand(a,b){
+  if(!freqData||!ctxA)return 0;
+  var nyq=ctxA.sampleRate/2,len=freqData.length;
+  var i0=Math.max(0,Math.floor(a/nyq*len)),i1=Math.min(len,Math.ceil(b/nyq*len)),m=0;
+  for(var i=i0;i<i1;i++)if(freqData[i]>m)m=freqData[i];
+  return m/255;
+}
+function sendMidi(note,vel){try{S.midi.send([0x90|0,note,vel]);setTimeout(function(){S.midi.send([0x80|0,note,0]);},80);}catch(e){}}
 
-  resize();
-  paintSeek(0);
-  paintVol(1);
-  playBtn.innerHTML = ICON_PLAY;
-  requestAnimationFrame(render);
+function drawBars(){
+  var n=cfg.bars,vals=new Float32Array(n);bandValues(40,16000,n,vals);
+  var gap=2,bw=(W-gap*(n-1))/n;
+  for(var i=0;i<n;i++){
+    var v=vals[i],h=Math.max(2,v*H*0.82*(1+beatPulse*0.06));
+    var x=i*(bw+gap),y=H-h;
+    var c=sampleRgb(theme,i/(n-1));
+    CX.fillStyle=rgbStr(c,0.85);
+    CX.fillRect(x,y,Math.max(1,bw),h);
+    if(S.bloom&&h>4){CX.fillStyle=rgbStr(c,0.18*cfg.bloomAlpha);CX.fillRect(x-2,y-2,bw+4,h+4);}
+  }
+}
+function drawCircle(){
+  var n=cfg.circle,vals=new Float32Array(n);bandValues(40,16000,n,vals);
+  var cx=W/2,cy=H/2,R=Math.min(W,H)*0.24;
+  CX.save();CX.translate(cx,cy);
+  for(var i=0;i<n;i++){
+    var a=i/n*TAU,v=vals[i],rr=R+v*Math.min(W,H)*0.17*(1+beatPulse*0.05);
+    var c=sampleRgb(theme,i/n);
+    CX.strokeStyle=rgbStr(c,0.9);CX.lineWidth=Math.max(1.4,TAU*R/n*0.55);CX.lineCap='round';
+    CX.beginPath();CX.moveTo(Math.cos(a)*R,Math.sin(a)*R);CX.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);CX.stroke();
+  }
+  CX.restore();
+}
+function drawWave(){
+  if(!timeData)return;
+  var pts=Math.min(420,Math.max(140,Math.floor(W/2.6)));
+  var step=Math.floor(timeData.length/pts);
+  var smooth=cfg.wave;
+  function path(yoff,mult,alpha){
+    CX.beginPath();
+    for(var i=0;i<pts;i++){
+      var v=(timeData[i*step]-128)/128*mult;
+      var x=i/(pts-1)*W,y=yoff+v*H*0.34;
+      if(i===0)CX.moveTo(x,y);
+      else{
+        var pv=(timeData[(i-1)*step]-128)/128*mult;
+        CX.lineTo(x,y+( (yoff+pv*H*0.34)-y)*smooth);
+      }
+    }
+    CX.strokeStyle=hexToRgba(theme.c1,alpha);CX.lineWidth=2;CX.stroke();
+  }
+  path(H/2,1,0.9);
+  if(S.stereo)path(H/2,-1,0.5);
+}
+function drawParticles(){
+  var want=Math.min(1100,Math.round(cfg.particles*70));
+  while(particles.length<want)particles.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*1.2,vy:-Math.random()*2-0.4,r:Math.random()*2+0.6,c:Math.random()});
+  if(particles.length>want)particles.length=want;
+  var energy=(bass+mid)/2;
+  CX.globalCompositeOperation='lighter';
+  particles.forEach(function(p){
+    p.x+=p.vx*(1+energy);p.y+=p.vy*(1+energy*2);
+    if(p.y<-5){p.y=H+5;p.x=Math.random()*W;}
+    if(p.x<-5)p.x=W+5;if(p.x>W+5)p.x=-5;
+    var c=sampleRgb(theme,p.c);
+    CX.fillStyle=rgbStr(c,0.45+energy*0.4);
+    CX.beginPath();CX.arc(p.x,p.y,p.r*(1+beatPulse*0.5),0,TAU);CX.fill();
+  });
+  CX.globalCompositeOperation='source-over';
+}
+function drawFormula(){
+  if(!S.formula)return;
+  var fn=S.formula,n=260;
+  CX.beginPath();
+  for(var i=0;i<n;i++){
+    var x=i/(n-1);
+    var y=fn(x,performance.now()/1000);
+    var px=x*W,py=H/2+y*H*0.4;
+    if(i===0)CX.moveTo(px,py);else CX.lineTo(px,py);
+  }
+  CX.strokeStyle=hexToRgba(theme.c1,0.9);CX.lineWidth=2;CX.stroke();
+}
+function render(ts){
+  rafId=requestAnimationFrame(render);
+  var dt=Math.min(0.05,(ts-lastFrame)/1000||0);lastFrame=ts;
+  if(S.playing&&ctxA){
+    var t=ctxA.currentTime-lastPlayClock;lastPlayClock=ctxA.currentTime;
+    S.playhead=Math.min(S.duration,S.playhead+t);
+    if(S.playhead>=S.duration){
+      if(S.loop){seekTo(0);}else{pause();S.playhead=S.duration;}
+    }
+    analyser.getByteFrequencyData(freqData);
+    analyser.getByteTimeDomainData(timeData);
+    paintSeek();updatePlayheadOnClips();
+  }else if(!S.playing){
+    if(freqData)for(var i=0;i<freqData.length;i++)freqData[i]*=0.9;
+  }
+  updateBeat(dt);
+  computeFx();
+  CX.clearRect(0,0,W,H);
+  if(S.mode==='bars')drawBars();
+  else if(S.mode==='circle')drawCircle();
+  else if(S.mode==='wave')drawWave();
+  else if(S.mode==='particles')drawParticles();
+  if(S.formula)drawFormula();
+  updateFxPanel();
+}
+function updatePlayheadOnClips(){
+  document.querySelectorAll('.clip-play').forEach(function(el){
+    var tr=findTrack(el.closest('.track').dataset.track);
+    if(!tr)return;
+    var clip=el.closest('.clip'),w=clip.clientWidth||1;
+    var pos=(S.playhead-tr.offset)/(S.duration||1);
+    el.style.left=(pos*100)+'%';
+    el.style.display=(pos>=0&&pos<=1)?'block':'none';
+  });
+}
+function findTrack(id){for(var i=0;i<S.tracks.length;i++)if(S.tracks[i].id===id)return S.tracks[i];return null;}
 
+/* ---------- f(x) 谐波面板 ---------- */
+var fxPeaks=[];
+function extractPeaks(){
+  var out=[],half=FX_N/2,minK=Math.floor(45/(ctxA?ctxA.sampleRate/2:24000)*FX_N),maxK=Math.min(half,Math.floor(11000/(ctxA?ctxA.sampleRate/2:24000)*FX_N));
+  for(var k=minK+1;k<maxK-1;k++){
+    if(fxMag[k]>0.008&&fxMag[k]>fxMag[k-1]&&fxMag[k]>fxMag[k+1]){
+      out.push({m:fxMag[k],freq:k*(ctxA?ctxA.sampleRate:48000)/FX_N,phase:fxPhase[k]});
+    }
+  }
+  out.sort(function(a,b){return b.m-a.m;});
+  return out.slice(0,6);
+}
+function updateFxPanel(){
+  if(!S.fxOn)return;
+  extractPeaks();
+  var c=els.fxGraph,cx=c.getContext('2d'),r=c.getBoundingClientRect();
+  if(c.width!==Math.round(r.width*DPR)){c.width=Math.round(r.width*DPR);c.height=Math.round(r.height*DPR);}
+  cx.setTransform(DPR,0,0,DPR,0,0);
+  cx.clearRect(0,0,r.width,r.height);
+  cx.strokeStyle='rgba(255,255,255,.08)';cx.lineWidth=1;
+  cx.beginPath();cx.moveTo(0,r.height/2);cx.lineTo(r.width,r.height/2);cx.stroke();
+  cx.strokeStyle=hexToRgba(theme.c1,.9);cx.lineWidth=1.5;cx.beginPath();
+  for(var x=0;x<r.width;x++){
+    var y=r.height/2;
+    fxPeaks.forEach(function(p){y-=p.m*Math.cos(TAU*p.freq*(x/r.width)*0.02+p.phase)*r.height*0.16;});
+    if(x===0)cx.moveTo(x,y);else cx.lineTo(x,y);
+  }
+  cx.stroke();
+  var h='<span style="color:var(--lw-dim)">f(x) = </span>';
+  if(!fxPeaks.length)h+='<span style="color:var(--lw-dim)">0</span>';
+  fxPeaks.forEach(function(p,i){
+    var a=p.m.toFixed(2),f=(p.freq/1000).toFixed(2);
+    h+=(i>0?'<span style="color:var(--lw-dim)"> + </span>':'')+
+       (a==='1.00'?'':'<span style="color:'+theme.c1+'">'+a+'</span>·')+
+       '<span style="color:'+theme.c2+'">sin</span>(2π·<span style="color:'+theme.c1+'">'+f+'k</span>x)';
+  });
+  els.fxFormula.innerHTML=h;
+}
+function compileFormula(expr){
+  try{
+    var fn=new Function('x','t','Math','with(Math){return ('+expr+');}');
+    fn(0.5,0,Math);
+    return function(x,t){var v=fn(x,t,Math);return isFinite(v)?Math.max(-1,Math.min(1,v)):0;};
+  }catch(e){return null;}
+}
+
+/* ---------- WAV 导出 ---------- */
+function encodeWav(buffer){
+  var nch=buffer.numberOfChannels,len=buffer.length,rate=buffer.sampleRate;
+  var bytes=44+len*nch*2,ab=new ArrayBuffer(bytes),dv=new DataView(ab);
+  function str(o,s){for(var i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));}
+  str(0,'RIFF');dv.setUint32(4,bytes-8,true);str(8,'WAVE');str(12,'fmt ');
+  dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,nch,true);
+  dv.setUint32(24,rate,true);dv.setUint32(28,rate*nch*2,true);dv.setUint16(32,nch*2,true);dv.setUint16(34,16,true);
+  str(36,'data');dv.setUint32(40,len*nch*2,true);
+  var chans=[];for(var c=0;c<nch;c++)chans.push(buffer.getChannelData(c));
+  var off=44;
+  for(var i=0;i<len;i++)for(var c2=0;c2<nch;c2++){
+    var v=Math.max(-1,Math.min(1,chans[c2][i]));
+    dv.setInt16(off,v<0?v*0x8000:v*0x7fff,true);off+=2;
+  }
+  return new Blob([ab],{type:'audio/wav'});
+}
+async function exportWav(){
+  if(!S.tracks.length){toast('没有可导出的轨道');return;}
+  var rate=44100,len=Math.ceil(S.duration*rate);
+  if(len<=0||len>rate*600){toast('导出时长超出限制（最长 10 分钟）');return;}
+  var OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!OAC){toast('当前浏览器不支持离线导出');return;}
+  toast('正在混音导出…',true);
+  try{
+    var off=new OAC(2,len,rate);
+    var master=off.createGain();master.gain.value=S.masterVol;master.connect(off.destination);
+    var soloActive=anySolo();
+    S.tracks.forEach(function(t){
+      if(t.muted||(soloActive&&!t.solo))return;
+      var src=off.createBufferSource();src.buffer=t.buffer;
+      var g=off.createGain();g.gain.value=t.gain;
+      src.connect(g);g.connect(master);
+      src.start(t.offset,t.clipIn,t.clipOut-t.clipIn);
+    });
+    var rendered=await off.startRendering();
+    var blob=encodeWav(rendered);
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='logic-web-mix-'+Date.now()+'.wav';a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},5000);
+    toast('WAV 已导出',true);
+  }catch(e){console.error(e);toast('导出失败：'+e.message);}
+}
+
+/* ---------- 麦克风 / 系统音频 ---------- */
+async function enableMic(){
+  try{
+    var st=await navigator.mediaDevices.getUserMedia({audio:true});
+    S.micStream=st;
+    var src=ctxA.createMediaStreamSource(st);src.connect(busGain);
+    els.micBtn.classList.add('on');
+    toast('麦克风已接入总线',true);
+    els.drop.classList.add('hidden');
+    els.controls.classList.add('show');
+    els.progressWrap.classList.add('show');
+  }catch(e){toast('麦克风访问被拒绝');}
+}
+async function enableSys(){
+  try{
+    var st=await navigator.mediaDevices.getDisplayMedia({audio:true,video:true});
+    S.micStream=st;
+    var src=ctxA.createMediaStreamSource(st);src.connect(busGain);
+    els.sysBtn.classList.add('on');
+    toast('系统音频已接入总线',true);
+    els.drop.classList.add('hidden');els.controls.classList.add('show');
+  }catch(e){toast('系统音频捕获被取消');}
+}
+
+/* ---------- 分享链接 ---------- */
+function shareUrl(){
+  var p=new URLSearchParams();
+  p.set('theme',themeKey);p.set('mode',S.mode);p.set('beat',S.beat?'1':'0');p.set('bloom',S.bloom?'1':'0');
+  var u=location.origin+location.pathname+'?'+p.toString();
+  if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){toast('分享链接已复制',true);});
+  else toast(u);
+}
+function goHome(){
+  pause();els.drop.classList.remove('hidden');els.controls.classList.remove('show');els.progressWrap.classList.remove('show');
+}
+
+/* ---------- 主题选择 ---------- */
+function applyTheme(k){
+  var t=THEMES[k];if(!t)return;theme=t;themeKey=k;
+  document.documentElement.style.setProperty('--c1',t.c1);
+  document.documentElement.style.setProperty('--c2',t.c2);
+  document.documentElement.style.setProperty('--c1-glow',hexToRgba(t.c1,.45));
+  document.documentElement.style.setProperty('--c2-glow',hexToRgba(t.c2,.4));
+  els.themes.querySelectorAll('.theme-dot').forEach(function(d){d.classList.toggle('active',d.dataset.theme===k);});
+  paintSeek();drawProgress();
+}
+function buildThemes(){
+  Object.keys(THEMES).forEach(function(k){
+    var t=THEMES[k],b=document.createElement('button');
+    b.className='theme-dot'+(k==='aurora'?' active':'');b.dataset.theme=k;b.title=t.name;
+    b.style.background='linear-gradient(135deg,'+t.stops.join(',')+')';
+    b.onclick=function(){applyTheme(k);};
+    els.themes.appendChild(b);
+  });
+}
+
+/* ---------- 事件绑定 ---------- */
+function bind(){
+  els.openBtn.onclick=function(){els.fileInput.click();};
+  els.pickBtn.onclick=function(e){e.stopPropagation();els.fileInput.click();};
+  els.fileInput.onchange=function(){handleFiles(els.fileInput.files);els.fileInput.value='';};
+  ['dragenter','dragover'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();els.dropCard.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();els.dropCard.classList.remove('over');});});
+  document.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files.length)handleFiles(e.dataTransfer.files);});
+  els.playBtn.onclick=function(){S.playing?pause():play();};
+  els.seek.oninput=function(){seekTo(parseFloat(els.seek.value)/1000*S.duration);};
+  els.vol.oninput=function(){S.masterVol=parseFloat(els.vol.value);if(busGain)busGain.gain.value=S.masterVol;els.vol.style.background='linear-gradient(90deg,'+theme.c1+' 0%,'+theme.c1+' '+(S.masterVol*100)+'%,#3b3d45 '+(S.masterVol*100)+'%,#3b3d45 100%)';};
+  els.loopBtn.onclick=function(){S.loop=!S.loop;els.loopBtn.classList.toggle('on',S.loop);};
+  els.beatBtn.onclick=function(){S.beat=!S.beat;els.beatBtn.classList.toggle('on',S.beat);};
+  els.bloomBtn.onclick=function(){S.bloom=!S.bloom;els.bloomBtn.classList.toggle('on',S.bloom);};
+  els.stereoBtn.onclick=function(){S.stereo=!S.stereo;els.stereoBtn.classList.toggle('on',S.stereo);};
+  els.micBtn.onclick=function(){ensureCtx();resumeCtx();enableMic();};
+  els.sysBtn.onclick=function(){ensureCtx();resumeCtx();enableSys();};
+  els.midiBtn.onclick=function(){
+    if(!navigator.requestMIDIAccess){toast('浏览器不支持 Web MIDI');return;}
+    navigator.requestMIDIAccess().then(function(ac){
+      var outs=Array.from(ac.outputs.values());
+      if(!outs.length){toast('未检测到 MIDI 输出设备');return;}
+      S.midi=outs[0];els.midiBtn.classList.add('on');toast('MIDI 已连接：'+outs[0].name,true);
+    }).catch(function(){toast('MIDI 访问被拒绝');});
+  };
+  els.fxBtn.onclick=function(){S.fxOn=!S.fxOn;els.fxBtn.classList.toggle('on',S.fxOn);els.fxPanel.classList.toggle('show',S.fxOn);};
+  els.paramsBtn.onclick=function(){els.paramsPanel.classList.toggle('show');};
+  els.bgBtn.onclick=function(){S.videoOn=!S.videoOn;els.bgBtn.classList.toggle('on',S.videoOn);els.stage.classList.toggle('no-bg',!S.videoOn);};
+  els.shareBtn.onclick=shareUrl;
+  els.homeBtn.onclick=goHome;
+  els.exportBtn.onclick=exportWav;
+  els.addTrackBtn.onclick=function(){els.fileInput.click();};
+  els.clearBtn.onclick=function(){
+    if(!S.tracks.length)return;
+    pause();S.tracks=[];S.playhead=0;S.duration=0;
+    renderTracks();els.progressWrap.classList.remove('show');els.controls.classList.remove('show');
+    els.drop.classList.remove('hidden');toast('已清空所有轨道',true);
+  };
+  els.fxApplyBtn.onclick=function(){
+    if(S.formula){S.formula=null;els.fxApplyBtn.classList.add('off');els.fxApplyBtn.textContent='应用';toast('已切回音频驱动',true);return;}
+    var fn=compileFormula(els.fxInput.value.trim());
+    if(!fn){toast('函数语法有误');return;}
+    S.formula=fn;els.fxApplyBtn.classList.remove('off');els.fxApplyBtn.textContent='已启用';toast('函数已应用',true);
+  };
+  els.fxInput.onkeydown=function(e){if(e.key==='Enter')els.fxApplyBtn.click();};
+  els.ppReset.onclick=function(){
+    cfg={bars:72,circle:128,wave:0.35,particles:9,beatSens:1.38,bloomAlpha:0.36,bloomBlur:9};
+    $('prBars').value=72;$('pvBars').textContent='72';
+    $('prCircle').value=128;$('pvCircle').textContent='128';
+    $('prWave').value=0.35;$('pvWave').textContent='0.35';
+    $('prPtc').value=9;$('pvPtc').textContent='9';
+    $('prBeat').value=1.38;$('pvBeat').textContent='1.38';
+    $('prBloom').value=0.36;$('pvBloom').textContent='0.36';
+    $('prBlur').value=9;$('pvBlur').textContent='9';
+    toast('参数已恢复默认',true);
+  };
+  var map=[['prBars','pvBars','bars',0],['prCircle','pvCircle','circle',0],['prWave','pvWave','wave',2],['prPtc','pvPtc','particles',0],['prBeat','pvBeat','beatSens',2],['prBloom','pvBloom','bloomAlpha',2],['prBlur','pvBlur','bloomBlur',0]];
+  map.forEach(function(m){
+    var el=$(m[0]);if(!el)return;
+    el.oninput=function(){var v=parseFloat(el.value);cfg[m[2]]=v;$(m[1]).textContent=m[3]?v.toFixed(m[3]):String(v);};
+  });
+  document.querySelectorAll('.mode-btn').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('.mode-btn').forEach(function(x){x.classList.remove('active');});
+      b.classList.add('active');S.mode=b.dataset.mode;
+      els.stageMode.textContent=({bars:'SPECTRUM',circle:'RADIAL',wave:'WAVEFORM',particles:'PARTICLES'})[S.mode];
+      LogicWeb.emit('mode:change',{mode:S.mode});
+    };
+  });
+  document.addEventListener('keydown',function(e){
+    if(/input|textarea/i.test(e.target.tagName))return;
+    if(e.code==='Space'){e.preventDefault();S.playing?pause():play();}
+    else if(e.key==='m'||e.key==='M')els.micBtn.click();
+    else if(e.key==='s'||e.key==='S')els.sysBtn.click();
+    else if(e.key==='b'||e.key==='B')els.bgBtn.click();
+    else if(e.key==='f'||e.key==='F')els.fxBtn.click();
+    else if(e.key==='p'||e.key==='P')els.paramsBtn.click();
+    else if(e.key==='l'||e.key==='L')els.loopBtn.click();
+    else if(e.key==='k'||e.key==='K')els.beatBtn.click();
+    else if(e.key==='o'||e.key==='O')els.bloomBtn.click();
+    else if(e.key==='Escape')goHome();
+  });
+  window.addEventListener('resize',resize);
+}
+
+/* ---------- 扩展 API ---------- */
+window.LogicWeb={
+  version:'2.0.0',name:'logic-web',
+  _l:{},
+  on:function(e,f){(this._l[e]=this._l[e]||[]).push(f);return this;},
+  emit:function(e,d){(this._l[e]||[]).forEach(function(f){try{f(d);}catch(x){}});return this;},
+  getTracks:function(){return S.tracks.map(function(t){return {id:t.id,name:t.name,duration:t.buffer.duration,gain:t.gain,muted:t.muted,solo:t.solo,offset:t.offset,clipIn:t.clipIn,clipOut:t.clipOut};});},
+  addTrackFromUrl:function(url,name){
+    return fetch(url).then(function(r){return r.arrayBuffer();}).then(function(b){
+      return new Promise(function(res,rej){ensureCtx();ctxA.decodeAudioData(b,res,rej);});
+    }).then(function(buf){var t=addBuffer(buf,name||'远程轨道');return t.id;});
+  },
+  setTrackGain:function(id,v){var t=findTrack(id);if(t){t.gain=v;if(t.gainNode)t.gainNode.gain.value=audible(t)?v:0;renderTracks();return true;}return false;},
+  toggleMute:function(id){var t=findTrack(id);if(t){t.muted=!t.muted;renderTracks();return t.muted;}return null;},
+  toggleSolo:function(id){var t=findTrack(id);if(t){t.solo=!t.solo;renderTracks();return t.solo;}return null;},
+  setClip:function(id,a,b){var t=findTrack(id);if(t){t.clipIn=Math.max(0,a);t.clipOut=Math.min(t.buffer.duration,b);renderTracks();rebuildDuration();return true;}return false;},
+  play:play,pause:pause,seek:seekTo,exportWav:exportWav,
+  getState:function(){return {playing:S.playing,position:S.playhead,duration:S.duration,mode:S.mode,trackCount:S.tracks.length};}
+};
+
+/* ---------- 启动 ---------- */
+buildThemes();
+bind();
+applyTheme(new URLSearchParams(location.search).get('theme')||'aurora');
+resize();
+els.controls.classList.remove('show');
+requestAnimationFrame(render);
+window.LogicWeb.emit('ready',{version:window.LogicWeb.version});
 })();
 </script>
+
 
 <script defer src="https://apple-pc.github.io/macl/afd-float.js"></script>
 </body>
