@@ -624,7 +624,7 @@ var els={
   micBtn:$('micBtn'),sysBtn:$('sysBtn'),midiBtn:$('midiBtn'),fxBtn:$('fxBtn'),paramsBtn:$('paramsBtn'),bgBtn:$('bgBtn'),
   shareBtn:$('shareBtn'),homeBtn:$('homeBtn'),openBtn:$('openBtn'),pickBtn:$('pickBtn'),
   fileInput:$('fileInput'),drop:$('drop'),dropCard:$('dropCard'),
-  hint:$('hint'),progressWrap:$('progressWrap'),
+  hint:$('hint'),progressWrap:$('progressWrap'),controls:$('controls'),
   fxPanel:$('fxPanel'),fxGraph:$('fxGraph'),fxFormula:$('fxFormula'),fxInput:$('fxInput'),fxApplyBtn:$('fxApplyBtn'),fxBadge:$('fxBadge'),
   paramsPanel:$('paramsPanel'),ppReset:$('ppReset'),
   bpmBadge:$('bpmBadge'),bpmVal:$('bpmVal'),pitchBadge:$('pitchBadge'),pitchVal:$('pitchVal'),srcLive:$('srcLive'),srcLiveText:$('srcLiveText'),
@@ -635,9 +635,14 @@ var els={
 var S={
   tracks:[], playing:false, playhead:0, duration:0, masterVol:0.9,
   loop:false, beat:true, bloom:true, stereo:false, videoOn:true,
-  mode:'bars', fxOn:false, formula:null, midi:null, micStream:null,
+  mode:'bars', fxOn:false, formula:null, midi:null, micStream:null, sysStream:null,
+  micSrc:null, sysSrc:null, micGain:null, sysGain:null,
   drag:null, seq:0
 };
+/* 是否有实时源接入总线（麦克风/系统音频）——用于驱动可视化与分析 */
+function hasLive(){return !!(S.micSrc||S.sysSrc);}
+/* 是否有任意信号在发声（文件播放 或 实时源），驱动 analyser 采样 */
+function signalActive(){return S.playing||hasLive();}
 var ctxA=null, busGain=null, analyser=null, fxAnalyser=null, videoEl=null;
 var freqData=null, timeData=null, fxTimeData=null;
 var W=0,H=0,DPR=1, CV=null, CX=null;
@@ -704,6 +709,13 @@ function addBuffer(buffer,name,isVideo,file){
   rebuildDuration();
   renderTracks();
   updateMixStatus();
+  /* 任何加载路径（文件选择/拖拽/API）都显示播放控件，避免"载入成功却看不到播放按钮" */
+  if(S.tracks.length){
+    els.drop.classList.add('hidden');
+    els.controls.classList.add('show');
+    els.progressWrap.classList.add('show');
+    drawProgress();
+  }
   return tr;
 }
 async function handleFiles(files){
@@ -885,7 +897,9 @@ function updateClipFoot(el,t){
 function updateMixStatus(){
   if(!els.mixStatus)return;
   var m=audible(S.tracks.filter(function(t){return t.src;}).length);
-  els.mixStatus.textContent=S.playing?'PLAYING · '+fmt(S.playhead):'STOPPED';
+  if(S.playing)els.mixStatus.textContent='PLAYING · '+fmt(S.playhead);
+  else if(hasLive())els.mixStatus.textContent='LIVE · '+(S.micSrc&&S.sysSrc?'MIC+系统':(S.micSrc?'麦克风':'系统音频'));
+  else els.mixStatus.textContent='STOPPED';
 }
 function updatePlayheadOnClips(){
   document.querySelectorAll('.track').forEach(function(el){
@@ -1034,7 +1048,7 @@ function fftInPlace(re,im){
 var FX_N=8192,fxRe=new Float32Array(FX_N),fxIm=new Float32Array(FX_N),fxMag=new Float32Array(FX_N/2),fxPhase=new Float32Array(FX_N/2),fxPrev=new Float32Array(FX_N/2),fxWin=new Float32Array(FX_N);
 for(var i=0;i<FX_N;i++)fxWin[i]=0.5*(1-Math.cos(2*Math.PI*i/(FX_N-1)));
 function computeFx(){
-  if(!fxAnalyser||!S.playing)return;
+  if(!fxAnalyser||!signalActive())return;
   fxAnalyser.getByteTimeDomainData(fxTimeData);
   for(var i=0;i<FX_N;i++){fxRe[i]=(fxTimeData[i]-128)/128*fxWin[i];fxIm[i]=0;}
   fftInPlace(fxRe,fxIm);
@@ -1057,7 +1071,7 @@ function bandValues(fmin,fmax,count,out){
   }
 }
 function updateBeat(dt){
-  if(!S.beat||!S.playing){beatPulse=Math.max(0,beatPulse-dt*3);return;}
+  if(!S.beat||!signalActive()){beatPulse=Math.max(0,beatPulse-dt*3);return;}
   bass=bass*0.9+getBand(30,180)*0.1;
   mid=mid*0.9+getBand(180,2000)*0.1;
   var now=performance.now();
@@ -1166,11 +1180,14 @@ function render(ts){
     if(S.playhead>=S.duration){
       if(S.loop){seekTo(0);}else{pause();S.playhead=S.duration;}
     }
+    paintSeek();updatePlayheadOnClips();
+  }
+  /* 分析/可视化采样：文件播放 或 实时源 都驱动，不再只看 S.playing */
+  if(signalActive()&&ctxA&&analyser){
     analyser.getByteFrequencyData(freqData);
     analyser.getByteTimeDomainData(timeData);
-    paintSeek();updatePlayheadOnClips();
-  }else if(!S.playing){
-    if(freqData)for(var i=0;i<freqData.length;i++)freqData[i]*=0.9;
+  }else if(freqData){
+    for(var i=0;i<freqData.length;i++)freqData[i]*=0.9;
   }
   updateBeat(dt);
   computeFx();
@@ -1285,26 +1302,63 @@ async function exportWav(){
 }
 
 /* ---------- 麦克风 / 系统音频 ---------- */
+function stopLive(kind){
+  var isMic=kind==='mic';
+  var stream=isMic?S.micStream:S.sysStream;
+  var src=isMic?S.micSrc:S.sysSrc;
+  var g=isMic?S.micGain:S.sysGain;
+  if(src){try{src.disconnect();}catch(e){}}
+  if(g){try{g.disconnect();}catch(e){}}
+  if(stream){try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){}}
+  if(isMic){S.micStream=null;S.micSrc=null;S.micGain=null;els.micBtn.classList.remove('on');}
+  else{S.sysStream=null;S.sysSrc=null;S.sysGain=null;els.sysBtn.classList.remove('on');}
+  updateLiveHud();updateMixStatus();
+}
+function updateLiveHud(){
+  if(!els.srcLive)return;
+  var mic=!!S.micSrc, sys=!!S.sysSrc;
+  if(mic||sys){
+    els.srcLiveText.textContent=mic?(sys?'MIC + 系统音频':'麦克风 LIVE'):'系统音频 LIVE';
+    els.srcLive.classList.add('show');
+    els.srcLive.classList.toggle('sys',sys&&!mic);
+  }else{
+    els.srcLive.classList.remove('show','sys');
+  }
+}
 async function enableMic(){
+  if(S.micSrc){stopLive('mic');toast('麦克风已断开');return;}
+  ensureCtx();resumeCtx();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('浏览器不支持麦克风采集');return;}
   try{
-    var st=await navigator.mediaDevices.getUserMedia({audio:true});
-    S.micStream=st;
-    var src=ctxA.createMediaStreamSource(st);src.connect(busGain);
+    var st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    var src=ctxA.createMediaStreamSource(st);
+    var g=ctxA.createGain();g.gain.value=1;
+    src.connect(g);g.connect(busGain);
+    S.micStream=st;S.micSrc=src;S.micGain=g;
     els.micBtn.classList.add('on');
     toast('麦克风已接入总线',true);
-    els.drop.classList.add('hidden');
-    els.controls.classList.add('show');
-    els.progressWrap.classList.add('show');
-  }catch(e){toast('麦克风访问被拒绝');}
+    els.drop.classList.add('hidden');els.controls.classList.add('show');els.progressWrap.classList.add('show');
+    updateLiveHud();updateMixStatus();
+    LogicWeb.emit('source',{kind:'mic',state:'on'});
+  }catch(e){toast('麦克风访问被拒绝：'+(e&&e.name||'未知错误'));}
 }
 async function enableSys(){
+  if(S.sysSrc){stopLive('sys');toast('系统音频已断开');return;}
+  ensureCtx();resumeCtx();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){toast('浏览器不支持系统音频采集（需 Chrome/Edge）');return;}
   try{
     var st=await navigator.mediaDevices.getDisplayMedia({audio:true,video:true});
-    S.micStream=st;
-    var src=ctxA.createMediaStreamSource(st);src.connect(busGain);
+    var src=ctxA.createMediaStreamSource(st);
+    var g=ctxA.createGain();g.gain.value=1;
+    src.connect(g);g.connect(busGain);
+    S.sysStream=st;S.sysSrc=src;S.sysGain=g;
     els.sysBtn.classList.add('on');
     toast('系统音频已接入总线',true);
-    els.drop.classList.add('hidden');els.controls.classList.add('show');
+    els.drop.classList.add('hidden');els.controls.classList.add('show');els.progressWrap.classList.add('show');
+    // 共享屏被用户手动停止时同步状态
+    st.getVideoTracks().forEach(function(t){t.onended=function(){stopLive('sys');};});
+    updateLiveHud();updateMixStatus();
+    LogicWeb.emit('source',{kind:'sys',state:'on'});
   }catch(e){toast('系统音频捕获被取消');}
 }
 
@@ -1317,7 +1371,10 @@ function shareUrl(){
   else toast(u);
 }
 function goHome(){
-  pause();els.drop.classList.remove('hidden');els.controls.classList.remove('show');els.progressWrap.classList.remove('show');
+  pause();
+  if(S.micSrc)stopLive('mic');
+  if(S.sysSrc)stopLive('sys');
+  els.drop.classList.remove('hidden');els.controls.classList.remove('show');els.progressWrap.classList.remove('show');
 }
 
 /* ---------- 主题选择 ---------- */
@@ -1442,7 +1499,22 @@ window.LogicWeb={
   toggleSolo:function(id){var t=findTrack(id);if(t){t.solo=!t.solo;renderTracks();return t.solo;}return null;},
   setClip:function(id,a,b){var t=findTrack(id);if(t){t.clipIn=Math.max(0,a);t.clipOut=Math.min(t.buffer.duration,b);renderTracks();rebuildDuration();return true;}return false;},
   play:play,pause:pause,seek:seekTo,exportWav:exportWav,
-  getState:function(){return {playing:S.playing,position:S.playhead,duration:S.duration,mode:S.mode,trackCount:S.tracks.length};}
+  enableMic:enableMic,enableSys:enableSys,stopLive:stopLive,
+  /* 实时频谱/时域数据（0-255），供外部分析使用；返回副本 */
+  getSpectrum:function(){return freqData?new Uint8Array(freqData):null;},
+  getWaveform:function(){return timeData?new Uint8Array(timeData):null;},
+  /* f(x) 谐波分析：返回各次谐波幅值与相位 */
+  getHarmonics:function(){
+    var out=[];
+    if(!fxAnalyser||!signalActive())return out;
+    for(var k=1;k<Math.min(64,fxMag.length);k++)out.push({n:k,mag:fxMag[k],phase:fxPhase[k]});
+    return out;
+  },
+  getAnalysis:function(){
+    return {bpm:bpm,bass:bass,mid:mid,pitch:pitch,beat:beatPulse,
+      spectrum:this.getSpectrum(),harmonics:this.getHarmonics()};
+  },
+  getState:function(){return {playing:S.playing,position:S.playhead,duration:S.duration,mode:S.mode,trackCount:S.tracks.length,live:{mic:!!S.micSrc,sys:!!S.sysSrc}};}
 };
 
 /* ---------- 启动 ---------- */
